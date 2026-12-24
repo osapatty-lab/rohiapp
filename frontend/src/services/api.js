@@ -1,0 +1,52 @@
+import axios from 'axios';
+
+const baseURL = process.env.API_BASE_URL
+  ? `${process.env.API_BASE_URL.replace(/\/$/, '')}/api`
+  : '/api';
+
+const api = axios.create({
+  baseURL,
+  withCredentials: true,
+  headers: { 'Content-Type': 'application/json' }
+});
+
+let csrfTokenCache = null;
+
+async function ensureCsrfToken() {
+  if (csrfTokenCache) return csrfTokenCache;
+  try {
+    const res = await axios.get(`${baseURL}/csrf-token`, { withCredentials: true });
+    csrfTokenCache = res.data.csrfToken;
+    return csrfTokenCache;
+  } catch {
+    return null;
+  }
+}
+
+api.interceptors.request.use(async (config) => {
+  const token = localStorage.getItem('faithflow_token');
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+
+  const method = (config.method || 'get').toLowerCase();
+  if (!['get', 'head', 'options'].includes(method)) {
+    const csrf = await ensureCsrfToken();
+    if (csrf) {
+      config.headers['X-CSRF-Token'] = csrf;
+    }
+  }
+  return config;
+});
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 403 && error.response?.data?.error === 'Invalid CSRF token') {
+      csrfTokenCache = null;
+    }
+    return Promise.reject(error);
+  }
+);
+
+export default api;

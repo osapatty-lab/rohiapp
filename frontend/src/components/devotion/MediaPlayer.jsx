@@ -1,0 +1,51 @@
+import React from 'react';
+import { Headphones, Video } from 'lucide-react';
+
+export default function MediaPlayer({ audioUrl, videoUrl, title }) {
+  if (!audioUrl && !videoUrl) return null;
+
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      {audioUrl && (
+        <div className="card p-4">
+          <div className="mb-3 flex items-center gap-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <Headphones className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div>
+              <h3 className="text-sm font-bold text-ink dark:text-white">Audio Meditation</h3>
+              <p className="text-xs text-slate-500">3–5 min guided reflection</p>
+            </div>
+          </div>
+          <audio controls preload="none" className="w-full" aria-label={`Audio meditation for ${title}`}>
+            <source src={audioUrl} type="audio/mpeg" />
+            Your browser does not support the audio element.
+          </audio>
+        </div>
+      )}
+
+      {videoUrl && (
+        <div className="card p-4">
+          <div className="mb-3 flex items-center gap-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/10 text-accent">
+              <Video className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div>
+              <h3 className="text-sm font-bold text-ink dark:text-white">Worship Clip</h3>
+              <p className="text-xs text-slate-500">1–2 min worship moment</p>
+            </div>
+          </div>
+          <video
+            controls
+            preload="metadata"
+            className="aspect-video w-full rounded-xl bg-slate-950"
+            aria-label={`Worship video clip for ${title}`}
+          >
+            <source src={videoUrl} type="video/mp4" />
+            Your browser does not support the video tag.
+          </video>
+        </div>
+      )}
+    </div>
+  );
+}

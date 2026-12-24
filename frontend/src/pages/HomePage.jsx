@@ -1,0 +1,244 @@
+import React, { useEffect, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { Bookmark, CheckCircle2, Share2, Download, Calendar, Flame } from 'lucide-react';
+import {
+  fetchTodayDevotion,
+  saveDevotion,
+  completeDevotion
+} from '../store/slices/devotionSlice';
+import { fetchCommunityFeed } from '../store/slices/communitySlice';
+import { updateStreakLocal } from '../store/slices/authSlice';
+import { addToast } from '../store/slices/uiSlice';
+import {
+  isDevotionOffline,
+  saveDevotionOffline,
+  removeDevotionOffline
+} from '../services/offlineStorage';
+import LoadingSpinner from '../components/common/LoadingSpinner';
+import CircularProgress from '../components/common/CircularProgress';
+import ScriptureViewer from '../components/devotion/ScriptureViewer';
+import MediaPlayer from '../components/devotion/MediaPlayer';
+import PrayerRequests from '../components/devotion/PrayerRequests';
+import ShareModal from '../components/devotion/ShareModal';
+import CommentThread from '../components/community/CommentThread';
+
+export default function HomePage() {
+  const dispatch = useDispatch();
+  const { user } = useSelector((state) => state.auth);
+  const { today, loading, error } = useSelector((state) => state.devotion);
+  const { comments } = useSelector((state) => state.community);
+  const [notes, setNotes] = useState('');
+  const [shareOpen, setShareOpen] = useState(false);
+  const [offlineSaved, setOfflineSaved] = useState(false);
+
+  useEffect(() => {
+    dispatch(fetchTodayDevotion());
+  }, [dispatch]);
+
+  useEffect(() => {
+    if (today?.id) {
+      setNotes(today.notes || '');
+      setOfflineSaved(isDevotionOffline(today.id));
+      dispatch(fetchCommunityFeed(today.id));
+    }
+  }, [dispatch, today?.id, today?.notes]);
+
+  const handleSaveBookmark = async () => {
+    if (!user) {
+      dispatch(addToast({ type: 'info', message: 'Sign in to bookmark devotions.' }));
+      return;
+    }
+    const nextSaved = !today.is_saved;
+    await dispatch(saveDevotion({ devotionId: today.id, isSaved: nextSaved, notes }));
+    dispatch(addToast({ type: 'success', message: nextSaved ? 'Saved to bookmarks!' : 'Removed from bookmarks.' }));
+  };
+
+  const handleComplete = async () => {
+    if (!user) {
+      dispatch(addToast({ type: 'info', message: 'Sign in to track your streak!' }));
+      return;
+    }
+    const result = await dispatch(completeDevotion({ devotionId: today.id, notes }));
+    if (completeDevotion.fulfilled.match(result)) {
+      dispatch(updateStreakLocal(result.payload.streak));
+      dispatch(addToast({ type: 'success', message: `Devotion completed! Streak: ${result.payload.streak.current_streak} days.` }));
+      if (result.payload.newBadges?.length) {
+        result.payload.newBadges.forEach((b) => {
+          dispatch(addToast({ type: 'success', message: `Badge unlocked: ${b.badge_name}!` }));
+        });
+      }
+    }
+  };
+
+  const handleOfflineToggle = () => {
+    if (offlineSaved) {
+      removeDevotionOffline(today.id);
+      setOfflineSaved(false);
+      dispatch(addToast({ type: 'info', message: 'Removed from offline library.' }));
+    } else {
+      saveDevotionOffline(today);
+      setOfflineSaved(true);
+      dispatch(addToast({ type: 'success', message: 'Saved for offline reading!' }));
+    }
+  };
+
+  if (loading && !today) return <LoadingSpinner label="Loading today's devotion..." />;
+  if (error && !today) {
+    return (
+      <div className="card p-8 text-center">
+        <p className="text-base font-semibold text-rose-600">{error}</p>
+        <button type="button" onClick={() => dispatch(fetchTodayDevotion())} className="btn-primary mt-4">
+          Retry
+        </button>
+      </div>
+    );
+  }
+  if (!today) return null;
+
+  const streakValue = user?.current_streak || 0;
+  const streakGoal = Math.max(7, Math.ceil((streakValue + 1) / 7) * 7);
+
+  return (
+    <div className="space-y-6 animate-fade-in-up">
+      {/* Top Hero Header with Circular Progress Streak */}
+      <div className="card flex flex-col justify-between gap-6 p-6 md:flex-row md:items-center">
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-primary">
+            <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-3 py-1">
+              <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+              {new Date(today.date).toLocaleDateString(undefined, {
+                weekday: 'long',
+                month: 'long',
+                day: 'numeric'
+              })}
+            </span>
+            {today.tags?.map((tag) => (
+              <span
+                key={tag}
+                className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+              >
+                #{tag}
+              </span>
+            ))}
+          </div>
+          <h1 className="text-2xl font-extrabold tracking-tight text-ink dark:text-white md:text-3xl">
+            {today.title}
+          </h1>
+          <div className="flex flex-wrap gap-2 pt-1">
+            <button
+              type="button"
+              onClick={handleSaveBookmark}
+              className={today.is_saved ? 'btn-primary py-2 text-xs' : 'btn-secondary py-2 text-xs'}
+            >
+              <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
+              {today.is_saved ? 'Saved' : 'Bookmark'}
+            </button>
+            <button
+              type="button"
+              onClick={handleOfflineToggle}
+              className={offlineSaved ? 'btn-primary py-2 text-xs' : 'btn-secondary py-2 text-xs'}
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              {offlineSaved ? 'Available Offline' : 'Save Offline'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShareOpen(true)}
+              className="btn-secondary py-2 text-xs"
+            >
+              <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+              Share
+            </button>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-4 self-start rounded-2xl bg-slate-50 p-4 dark:bg-slate-800/60 md:self-center">
+          <CircularProgress
+            value={streakValue}
+            max={streakGoal}
+            size={84}
+            strokeWidth={8}
+            label="Daily devotional streak"
+            sublabel="days"
+          />
+          <div>
+            <p className="flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-accent">
+              <Flame className="h-3.5 w-3.5" aria-hidden="true" />
+              Daily Streak
+            </p>
+            <p className="mt-0.5 text-sm font-semibold text-ink dark:text-white">
+              {user ? `Best: ${user.longest_streak || 0} days` : 'Sign in to track'}
+            </p>
+            <p className="text-xs text-slate-500">
+              Goal: {streakGoal}-day rhythm
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Scripture with NIV / ESV / KJV switcher */}
+      <ScriptureViewer
+        reference={today.scripture_reference}
+        defaultText={today.scripture_text}
+        versions={today.scripture_versions}
+        preferredVersion={user?.preferences?.scripture_version || 'NIV'}
+      />
+
+      {/* Audio Meditation & Video Worship Clip */}
+      <MediaPlayer audioUrl={today.audio_url} videoUrl={today.video_url} title={today.title} />
+
+      {/* Daily Devotion Content */}
+      <article className="card p-6 md:p-8">
+        <div className="space-y-4 text-[15px] leading-7 text-slate-700 dark:text-slate-200 md:text-base">
+          {String(today.devotion_content || '')
+            .split(/\n\n+/)
+            .map((para, idx) => (
+              <p key={idx}>{para}</p>
+            ))}
+        </div>
+
+        {/* Reflection Notes + Mark Complete */}
+        <div className="mt-8 border-t border-slate-200 pt-6 dark:border-slate-800">
+          <label htmlFor="devotion-notes" className="mb-2 block text-sm font-bold text-ink dark:text-white">
+            Personal Reflection &amp; Notes
+          </label>
+          <textarea
+            id="devotion-notes"
+            rows={3}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Write down what stood out to you or a prayer for today..."
+            className="input resize-none"
+          />
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs text-slate-500">
+              {today.is_completed
+                ? `Completed ${today.completed_at ? new Date(today.completed_at).toLocaleDateString() : 'today'}`
+                : 'Complete today’s devotion to keep your streak going'}
+            </span>
+            <button
+              type="button"
+              onClick={handleComplete}
+              className={today.is_completed ? 'btn-secondary' : 'btn-accent'}
+            >
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+              {today.is_completed ? 'Update Notes & Completed' : 'Complete Today’s Devotion'}
+            </button>
+          </div>
+        </div>
+      </article>
+
+      {/* Prayer Wall */}
+      <PrayerRequests devotionId={today.id} />
+
+      {/* Discussion Prompt & Community Comment Thread */}
+      <CommentThread
+        comments={comments}
+        devotionId={today.id}
+        prompt={today.discussion_prompt}
+      />
+
+      <ShareModal isOpen={shareOpen} onClose={() => setShareOpen(false)} devotion={today} />
+    </div>
+  );
+}

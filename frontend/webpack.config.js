@@ -1,0 +1,77 @@
+const path = require('path');
+const webpack = require('webpack');
+const HtmlWebpackPlugin = require('html-webpack-plugin');
+const MiniCssExtractPlugin = require('mini-css-extract-plugin');
+const CopyWebpackPlugin = require('copy-webpack-plugin');
+
+module.exports = (_env, argv) => {
+  const isProd = argv.mode === 'production';
+
+  return {
+    entry: './src/index.jsx',
+    output: {
+      path: path.resolve(__dirname, 'dist'),
+      filename: isProd ? 'assets/[name].[contenthash].js' : 'assets/[name].js',
+      publicPath: '/',
+      clean: true
+    },
+    resolve: {
+      extensions: ['.js', '.jsx']
+    },
+    module: {
+      rules: [
+        {
+          test: /\.(js|jsx)$/,
+          exclude: /node_modules/,
+          use: 'babel-loader'
+        },
+        {
+          test: /\.css$/i,
+          use: [
+            isProd ? MiniCssExtractPlugin.loader : 'style-loader',
+            'css-loader',
+            'postcss-loader'
+          ]
+        }
+      ]
+    },
+    plugins: [
+      new HtmlWebpackPlugin({
+        template: './public/index.html',
+        title: 'RohiApp — Daily Church Devotional'
+      }),
+      new CopyWebpackPlugin({
+        patterns: [
+          { from: 'public/sw.js', to: 'sw.js' },
+          { from: 'public/rohi-logo.png', to: 'rohi-logo.png' }
+        ]
+      }),
+      new webpack.DefinePlugin({
+        'process.env.API_BASE_URL': JSON.stringify(process.env.API_BASE_URL || ''),
+        'process.env.GOOGLE_CLIENT_ID': JSON.stringify(process.env.GOOGLE_CLIENT_ID || ''),
+        'process.env.FACEBOOK_APP_ID': JSON.stringify(process.env.FACEBOOK_APP_ID || '')
+      }),
+      ...(isProd
+        ? [new MiniCssExtractPlugin({ filename: 'assets/[name].[contenthash].css' })]
+        : [])
+    ],
+    devServer: {
+      port: 3000,
+      hot: true,
+      historyApiFallback: true,
+      proxy: [
+        {
+          context: ['/api', '/uploads'],
+          target: 'http://localhost:4000',
+          changeOrigin: true
+        },
+        {
+          context: ['/socket.io'],
+          target: 'http://localhost:4000',
+          ws: true,
+          changeOrigin: true
+        }
+      ]
+    }
+  };
+};

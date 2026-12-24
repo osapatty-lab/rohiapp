@@ -1,0 +1,151 @@
+import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
+import api from '../../services/api';
+import { disconnectSocket } from '../../services/socket';
+
+export const fetchCurrentUser = createAsyncThunk('auth/me', async (_, { rejectWithValue }) => {
+  try {
+    const res = await api.get('/auth/me');
+    return res.data.user;
+  } catch (err) {
+    return rejectWithValue(err.response?.data?.error || 'Session expired');
+  }
+});
+
+export const loginUser = createAsyncThunk('auth/login', async (payload, { rejectWithValue }) => {
+  try {
+    const res = await api.post('/auth/login', payload);
+    localStorage.setItem('faithflow_token', res.data.token);
+    return res.data;
+  } catch (err) {
+    return rejectWithValue(err.response?.data?.error || 'Login failed');
+  }
+});
+
+export const registerUser = createAsyncThunk('auth/register', async (payload, { rejectWithValue }) => {
+  try {
+    const res = await api.post('/auth/register', payload);
+    localStorage.setItem('faithflow_token', res.data.token);
+    return res.data;
+  } catch (err) {
+    return rejectWithValue(err.response?.data?.error || 'Registration failed');
+  }
+});
+
+export const socialLogin = createAsyncThunk('auth/social', async (payload, { rejectWithValue }) => {
+  try {
+    const res = await api.post('/auth/social', payload);
+    localStorage.setItem('faithflow_token', res.data.token);
+    return res.data;
+  } catch (err) {
+    return rejectWithValue(err.response?.data?.error || 'Social sign-in failed');
+  }
+});
+
+export const updateProfile = createAsyncThunk('auth/updateProfile', async (payload, { rejectWithValue }) => {
+  try {
+    const res = await api.put('/users/profile', payload);
+    return res.data.user;
+  } catch (err) {
+    return rejectWithValue(err.response?.data?.error || 'Failed to update profile');
+  }
+});
+
+export const updatePreferences = createAsyncThunk('auth/updatePreferences', async (payload, { rejectWithValue }) => {
+  try {
+    const res = await api.put('/users/preferences', payload);
+    return res.data.user;
+  } catch (err) {
+    return rejectWithValue(err.response?.data?.error || 'Failed to save preferences');
+  }
+});
+
+const initialState = {
+  user: null,
+  token: localStorage.getItem('faithflow_token'),
+  loading: false,
+  initialized: !localStorage.getItem('faithflow_token'),
+  error: null
+};
+
+const authSlice = createSlice({
+  name: 'auth',
+  initialState,
+  reducers: {
+    logout(state) {
+      state.user = null;
+      state.token = null;
+      state.error = null;
+      localStorage.removeItem('faithflow_token');
+      disconnectSocket();
+    },
+    setUser(state, action) {
+      state.user = action.payload;
+    },
+    updateStreakLocal(state, action) {
+      if (state.user) {
+        state.user.current_streak = action.payload.current_streak;
+        state.user.longest_streak = action.payload.longest_streak;
+      }
+    },
+    clearAuthError(state) {
+      state.error = null;
+    }
+  },
+  extraReducers: (builder) => {
+    builder
+      .addCase(fetchCurrentUser.pending, (state) => {
+        state.loading = true;
+      })
+      .addCase(fetchCurrentUser.fulfilled, (state, action) => {
+        state.loading = false;
+        state.initialized = true;
+        state.user = action.payload;
+      })
+      .addCase(fetchCurrentUser.rejected, (state) => {
+        state.loading = false;
+        state.initialized = true;
+        state.user = null;
+        state.token = null;
+        localStorage.removeItem('faithflow_token');
+      })
+      .addCase(loginUser.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
+      .addCase(loginUser.fulfilled, (state, action) => {
+        state.loading = false;
+        state.user = action.payload.user;
+        state.token = action.payload.token;
+      })
+      .addCase(loginUser.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload;
+      })
+      .addCase(registerUser.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
+      .addCase(registerUser.fulfilled, (state, action) => {
+        state.loading = false;
+        state.user = action.payload.user;
+        state.token = action.payload.token;
+      })
+      .addCase(registerUser.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload;
+      })
+      .addCase(socialLogin.fulfilled, (state, action) => {
+        state.user = action.payload.user;
+        state.token = action.payload.token;
+      })
+      .addCase(updateProfile.fulfilled, (state, action) => {
+        state.user = action.payload;
+      })
+      .addCase(updatePreferences.fulfilled, (state, action) => {
+        state.user = action.payload;
+      });
+  }
+});
+
+export const { logout, setUser, updateStreakLocal, clearAuthError } = authSlice.actions;
+export default authSlice.reducer;

@@ -1,0 +1,250 @@
+const express = require('express');
+const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
+const { body } = require('express-validator');
+const { query } = require('../config/db');
+const { signToken, authenticate } = require('../middleware/auth');
+const { authLimiter } = require('../middleware/rateLimiter');
+const { handleValidation } = require('../middleware/validate');
+const { sendVerificationEmail, sendPasswordResetEmail } = require('../services/emailService');
+
+const router = express.Router();
+
+function sanitizeUser(user) {
+  return {
+    id: user.id,
+    email: user.email,
+    username: user.username,
+    profile_picture: user.profile_picture,
+    bio: user.bio,
+    is_verified: user.is_verified,
+    role: user.role,
+    privacy_settings: user.privacy_settings,
+    notification_preferences: user.notification_preferences,
+    preferences: user.preferences,
+    current_streak: user.current_streak,
+    longest_streak: user.longest_streak,
+    last_completed_date: user.last_completed_date,
+    created_at: user.created_at
+  };
+}
+
+// POST /api/auth/register
+router.post(
+  '/register',
+  authLimiter,
+  [
+    body('email').isEmail().normalizeEmail().withMessage('Valid email is required'),
+    body('password').isLength({ min: 8 }).withMessage('Password must be at least 8 characters'),
+    body('username')
+      .trim()
+      .isLength({ min: 3, max: 40 })
+      .matches(/^[a-zA-Z0-9_.-]+$/)
+      .withMessage('Username must be 3-40 alphanumeric characters')
+  ],
+  handleValidation,
+  async (req, res, next) => {
+    try {
+      const { email, password, username } = req.body;
+      const existing = await query(
+        'SELECT id FROM users WHERE email = $1 OR LOWER(username) = LOWER($2)',
+        [email, username]
+      );
+      if (existing.rows.length) {
+        return res.status(409).json({ error: 'Email or username is already registered' });
+      }
+
+      const passwordHash = await bcrypt.hash(password, 10);
+      const verificationToken = crypto.randomBytes(32).toString('hex');
+
+      const { rows } = await query(
+        `INSERT INTO users (email, password_hash, username, verification_token, is_verified)
+         VALUES ($1, $2, $3, $4, FALSE)
+         RETURNING *`,
+        [email, passwordHash, username, verificationToken]
+      );
+      const user = rows[0];
+      const mailInfo = await sendVerificationEmail(email, verificationToken);
+      const token = signToken(user);
+
+      return res.status(201).json({
+        message: 'Account created. Please verify your email address.',
+        token,
+        user: sanitizeUser(user),
+        verificationPreviewUrl: mailInfo.previewUrl
+      });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
+// POST /api/auth/login
+router.post(
+  '/login',
+  authLimiter,
+  [
+    body('email').isEmail().normalizeEmail().withMessage('Valid email is required'),
+    body('password').notEmpty().withMessage('Password is required')
+  ],
+  handleValidation,
+  async (req, res, next) => {
+    try {
+      const { email, password } = req.body;
+      const { rows } = await query('SELECT * FROM users WHERE email = $1', [email]);
+      if (!rows.length || !rows[0].password_hash) {
+        return res.status(401).json({ error: 'Invalid email or password' });
+      }
+      const user = rows[0];
+      const valid = await bcrypt.compare(password, user.password_hash);
+      if (!valid) {
+        return res.status(401).json({ error: 'Invalid email or password' });
+      }
+      const token = signToken(user);
+      return res.json({ token, user: sanitizeUser(user) });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
+// POST /api/auth/social (Google, Facebook)
+router.post(
+  '/social',
+  authLimiter,
+  [
+    body('provider').isIn(['google', 'facebook']).withMessage('Provider must be google or facebook'),
+    body('email').isEmail().normalizeEmail().withMessage('Valid email is required'),
+    body('providerId').notEmpty().withMessage('Provider ID is required'),
+    body('username').optional().trim().isLength({ min: 2, max: 40 })
+  ],
+  handleValidation,
+  async (req, res, next) => {
+    try {
+      const { provider, email, providerId, username, profilePicture } = req.body;
+      let { rows } = await query('SELECT * FROM users WHERE email = $1', [email]);
+      let user;
+
+      if (rows.length) {
+        user = rows[0];
+        const updated = await query(
+          `UPDATE users
+           SET auth_provider = $1, provider_id = $2, is_verified = TRUE,
+               profile_picture = COALESCE(profile_picture, $3)
+           WHERE id = $4
+           RETURNING *`,
+          [provider, providerId, profilePicture || null, user.id]
+        );
+        user = updated.rows[0];
+      } else {
+        const baseName = (username || email.split('@')[0]).replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 28);
+        const uniqueUsername = `${baseName}_${crypto.randomInt(100, 999)}`;
+        const created = await query(
+          `INSERT INTO users (email, username, profile_picture, auth_provider, provider_id, is_verified)
+           VALUES ($1, $2, $3, $4, $5, TRUE)
+           RETURNING *`,
+          [email, uniqueUsername, profilePicture || null, provider, providerId]
+        );
+        user = created.rows[0];
+      }
+
+      const token = signToken(user);
+      return res.json({ token, user: sanitizeUser(user) });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
+// POST /api/auth/verify-email
+router.post(
+  '/verify-email',
+  [body('token').notEmpty().withMessage('Verification token is required')],
+  handleValidation,
+  async (req, res, next) => {
+    try {
+      const { token } = req.body;
+      const { rows } = await query(
+        `UPDATE users
+         SET is_verified = TRUE, verification_token = NULL
+         WHERE verification_token = $1
+         RETURNING *`,
+        [token]
+      );
+      if (!rows.length) {
+        return res.status(400).json({ error: 'Invalid or expired verification token' });
+      }
+      return res.json({ message: 'Email verified successfully', user: sanitizeUser(rows[0]) });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
+// POST /api/auth/forgot-password
+router.post(
+  '/forgot-password',
+  authLimiter,
+  [body('email').isEmail().normalizeEmail().withMessage('Valid email is required')],
+  handleValidation,
+  async (req, res, next) => {
+    try {
+      const { email } = req.body;
+      const { rows } = await query('SELECT id, email FROM users WHERE email = $1', [email]);
+      let previewUrl;
+      if (rows.length) {
+        const resetToken = crypto.randomBytes(32).toString('hex');
+        const expires = new Date(Date.now() + 60 * 60 * 1000);
+        await query(
+          `UPDATE users SET reset_password_token = $1, reset_password_expires = $2 WHERE id = $3`,
+          [resetToken, expires, rows[0].id]
+        );
+        const mailInfo = await sendPasswordResetEmail(email, resetToken);
+        previewUrl = mailInfo.previewUrl;
+      }
+      return res.json({
+        message: 'If that email exists, a password reset link has been sent.',
+        resetPreviewUrl: previewUrl
+      });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
+// POST /api/auth/reset-password
+router.post(
+  '/reset-password',
+  authLimiter,
+  [
+    body('token').notEmpty().withMessage('Reset token is required'),
+    body('newPassword').isLength({ min: 8 }).withMessage('New password must be at least 8 characters')
+  ],
+  handleValidation,
+  async (req, res, next) => {
+    try {
+      const { token, newPassword } = req.body;
+      const passwordHash = await bcrypt.hash(newPassword, 10);
+      const { rows } = await query(
+        `UPDATE users
+         SET password_hash = $1, reset_password_token = NULL, reset_password_expires = NULL
+         WHERE reset_password_token = $2 AND reset_password_expires > NOW()
+         RETURNING *`,
+        [passwordHash, token]
+      );
+      if (!rows.length) {
+        return res.status(400).json({ error: 'Invalid or expired reset token' });
+      }
+      return res.json({ message: 'Password reset successfully. You can now log in.' });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
+// GET /api/auth/me
+router.get('/me', authenticate, (req, res) => {
+  res.json({ user: sanitizeUser(req.user) });
+});
+
+module.exports = router;
