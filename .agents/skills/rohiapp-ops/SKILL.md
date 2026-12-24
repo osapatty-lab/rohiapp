@@ -64,7 +64,9 @@ docker compose up -d --build
 - **Database:** Supabase Free PostgreSQL (run `database/schema.sql` and `database/seed.sql`).
 - **Backend API:** Render Free Web Service using `render.yaml` (`rootDir: backend`, `plan: free`, `startCommand: node src/index.js`, `healthCheckPath: /api/health`).
 - **Frontend PWA:** Netlify Free Hosting using `netlify.toml` (`base = "frontend"`, `command = "npm install && npm run build"`, `publish = "dist"`, SPA fallback + security headers).
-- **GitHub Repo:** `https://github.com/sptech-gh/faithflow-devotional.git`
+- **GitHub Repos (dual push on `origin`):**
+  - `https://github.com/sptech-gh/faithflow-devotional.git`
+  - `https://github.com/osapatty-lab/rohiapp.git` (also aliased as remote `rohiapp`)
 
 ## Key Reference Docs
 - `instructions.md` — plain-language setup & operations guide
