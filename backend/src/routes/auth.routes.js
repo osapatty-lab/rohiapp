@@ -85,22 +85,27 @@ router.post(
   authLimiter,
   [
     body('email').isEmail().normalizeEmail().withMessage('Valid email is required'),
-    body('password').notEmpty().withMessage('Password is required')
+    body('password').notEmpty().withMessage('Password is required'),
+    body('rememberMe').optional().isBoolean()
   ],
   handleValidation,
   async (req, res, next) => {
     try {
-      const { email, password } = req.body;
+      const { email, password, rememberMe = false } = req.body;
       const { rows } = await query('SELECT * FROM users WHERE email = $1', [email]);
       if (!rows.length || !rows[0].password_hash) {
         return res.status(401).json({ error: 'Invalid email or password' });
       }
       const user = rows[0];
+      if (user.is_banned) {
+        return res.status(403).json({ error: 'Your account has been suspended' });
+      }
       const valid = await bcrypt.compare(password, user.password_hash);
       if (!valid) {
         return res.status(401).json({ error: 'Invalid email or password' });
       }
-      const token = signToken(user);
+      await query('UPDATE users SET last_login_at = NOW() WHERE id = $1', [user.id]).catch(() => {});
+      const token = signToken(user, rememberMe ? '30d' : undefined);
       return res.json({ token, user: sanitizeUser(user) });
     } catch (err) {
       return next(err);
@@ -127,14 +132,31 @@ router.post(
 
       if (rows.length) {
         user = rows[0];
-        const updated = await query(
-          `UPDATE users
-           SET auth_provider = $1, provider_id = $2, is_verified = TRUE,
-               profile_picture = COALESCE(profile_picture, $3)
-           WHERE id = $4
-           RETURNING *`,
-          [provider, providerId, profilePicture || null, user.id]
-        );
+        if (user.is_banned) {
+          return res.status(403).json({ error: 'Your account has been suspended' });
+        }
+        let updated;
+        try {
+          updated = await query(
+            `UPDATE users
+             SET auth_provider = $1, provider_id = $2, is_verified = TRUE,
+                 last_login_at = NOW(),
+                 profile_picture = COALESCE(profile_picture, $3)
+             WHERE id = $4
+             RETURNING *`,
+            [provider, providerId, profilePicture || null, user.id]
+          );
+        } catch (err) {
+          if (err.code !== '42703') throw err;
+          updated = await query(
+            `UPDATE users
+             SET auth_provider = $1, provider_id = $2, is_verified = TRUE,
+                 profile_picture = COALESCE(profile_picture, $3)
+             WHERE id = $4
+             RETURNING *`,
+            [provider, providerId, profilePicture || null, user.id]
+          );
+        }
         user = updated.rows[0];
       } else {
         const baseName = (username || email.split('@')[0]).replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 28);

@@ -31,12 +31,19 @@ Anchored to the exact emerald green sampled from the RohiApp church logo (`#0098
 
 ```text
 ├── package.json
+├── docker-compose.yml              # Full-stack Docker orchestration
+├── instructions.md                 # Reusable setup, migration & deployment recipe
 ├── .env.example
 ├── database/
-│   ├── schema.sql          # Users, Devotions, User_Devotion + supporting tables
-│   └── seed.sql            # Sample devotions, songs, groups, challenges, events
+│   ├── schema.sql          # Core + Admin Panel tables (announcements, media_platforms, podcast_episodes, social_links, system_settings, audit_logs, backups)
+│   ├── migrations/         # Incremental SQL migrations (e.g. 002_admin_panel_update.sql)
+│   ├── reset-demo-passwords.sql # Password hash reset script for existing DBs
+│   └── seed.sql            # Sample devotions, songs, groups, announcements, platforms, podcasts & settings
 ├── docs/
-│   └── API.md              # Full REST API & Socket.io specification
+│   ├── API.md                      # Full REST API & Socket.io specification
+│   ├── USER_ROLES.md               # RBAC roles & capabilities matrix
+│   ├── PRODUCTION_READINESS_REPORT.md # E2E test, security & performance audit
+│   └── HANDOVER.md                 # Production system handover
 ├── backend/
 │   ├── package.json
 │   ├── .env.example
@@ -138,4 +145,11 @@ This creates the production Webpack bundle in `frontend/dist/`.
 - **Community (`/community`):** Join or create prayer groups, chat in real time via Socket.io, track group challenges, RSVP/check in to events, and flag inappropriate content.
 - **Worship (`/worship`):** Filter tracks by worship style, view personalized recommendations, open on Spotify or Apple Music, download for offline listening, and manage custom playlists.
 - **Profile (`/profile`):** Upload an avatar, edit bio, configure privacy/notification preferences, choose favorite scripture version and worship styles, and view achievement badges.
-- **Admin CMS (`/admin`):** Available to users with `role = 'admin'`. View engagement analytics, create/schedule/publish devotions, manage user roles, and review moderation reports.
+- **Admin Panel (`/admin`):** Role-based access control for `super_admin` / `admin`, `content_manager`, `social_media_manager`, and `analytics_viewer`. Includes:
+  - **Overview & Analytics:** Engagement metrics, system health (DB ping, memory, uptime, maintenance mode), audit activity timeline, and notification summary.
+  - **Devotionals CMS:** Grid/list views, rich-text formatting toolbar, preview mode, audio/video upload (MP3/WAV/MP4/WebM up to 50MB), prayer request & discussion prompt fields, version tracking, and draft/scheduled/published status.
+  - **Announcements:** Priority levels (1–5), visibility (`all`/`public`/`private`), image upload, external links, date-range filters, and live preview modal.
+  - **Social Media & Podcasts:** YouTube/Facebook/Instagram/Podcast platform configs with auto embed-code generator, podcast episode manager with HTML5 audio duration auto-detection, and social links ordering.
+  - **User Management (`super_admin`):** Search, role/status filters, ban/unban, role assignment, password reset, CSV export, activity viewer, and bulk actions.
+  - **System Config (`super_admin`):** Branding colors & logo, notification toggles, maintenance mode, security settings (session timeout, 2FA policy), and JSON backup snapshots.
+  - **Moderation Reports:** Review, dismiss, or remove flagged community content.

@@ -15,6 +15,23 @@ module.exports = (_env, argv) => {
       publicPath: '/',
       clean: true
     },
+    ...(isProd
+      ? {
+          optimization: {
+            runtimeChunk: 'single',
+            splitChunks: {
+              chunks: 'all',
+              cacheGroups: {
+                vendors: {
+                  test: /[\\/]node_modules[\\/]/,
+                  name: 'vendors',
+                  chunks: 'all'
+                }
+              }
+            }
+          }
+        }
+      : {}),
     resolve: {
       extensions: ['.js', '.jsx']
     },
@@ -43,7 +60,8 @@ module.exports = (_env, argv) => {
       new CopyWebpackPlugin({
         patterns: [
           { from: 'public/sw.js', to: 'sw.js' },
-          { from: 'public/rohi-logo.png', to: 'rohi-logo.png' }
+          { from: 'public/rohi-logo.png', to: 'rohi-logo.png' },
+          { from: 'public/manifest.json', to: 'manifest.json' }
         ]
       }),
       new webpack.DefinePlugin({

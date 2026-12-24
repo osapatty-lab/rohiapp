@@ -7,3 +7,6 @@ database/pg.log
 database/.pwtmp
 frontend/dist/
 backend/uploads/
+backend/backups/
+~$*.docx
+specifications_old.docx

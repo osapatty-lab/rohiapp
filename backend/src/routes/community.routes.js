@@ -23,9 +23,11 @@ router.get('/feed', optionalAuth, async (req, res, next) => {
       where = 'WHERE c.devotion_id = $1';
     }
 
-    const userReactionSql = req.user
-      ? `(SELECT cr.reaction_type FROM comment_reactions cr WHERE cr.comment_id = c.id AND cr.user_id = ${Number(req.user.id)}) AS user_reaction`
-      : `NULL AS user_reaction`;
+    let userReactionSql = `NULL AS user_reaction`;
+    if (req.user) {
+      params.push(Number(req.user.id));
+      userReactionSql = `(SELECT cr.reaction_type FROM comment_reactions cr WHERE cr.comment_id = c.id AND cr.user_id = $${params.length}) AS user_reaction`;
+    }
 
     const { rows } = await query(
       `SELECT c.id, c.devotion_id, c.user_id, c.parent_id, c.content, c.tagged_usernames,
@@ -172,16 +174,20 @@ router.post(
 // GET /api/community/groups
 router.get('/groups', optionalAuth, async (req, res, next) => {
   try {
-    const memberSql = req.user
-      ? `EXISTS(SELECT 1 FROM group_members gm WHERE gm.group_id = g.id AND gm.user_id = ${Number(req.user.id)}) AS is_member`
-      : `FALSE AS is_member`;
+    const params = [];
+    let memberSql = `FALSE AS is_member`;
+    if (req.user) {
+      params.push(Number(req.user.id));
+      memberSql = `EXISTS(SELECT 1 FROM group_members gm WHERE gm.group_id = g.id AND gm.user_id = $${params.length}) AS is_member`;
+    }
 
     const { rows } = await query(
       `SELECT g.*,
               (SELECT COUNT(*)::int FROM group_members gm WHERE gm.group_id = g.id) AS member_count,
               ${memberSql}
        FROM prayer_groups g
-       ORDER BY g.created_at DESC`
+       ORDER BY g.created_at DESC`,
+      params
     );
     return res.json({ groups: rows });
   } catch (err) {
@@ -282,9 +288,12 @@ router.post(
 // GET /api/community/groups/:id/challenges
 router.get('/groups/:id/challenges', optionalAuth, async (req, res, next) => {
   try {
-    const myProgressSql = req.user
-      ? `COALESCE((SELECT progress_days FROM group_challenge_participants p WHERE p.challenge_id = c.id AND p.user_id = ${Number(req.user.id)}), 0) AS my_progress`
-      : `0 AS my_progress`;
+    const params = [req.params.id];
+    let myProgressSql = `0 AS my_progress`;
+    if (req.user) {
+      params.push(Number(req.user.id));
+      myProgressSql = `COALESCE((SELECT progress_days FROM group_challenge_participants p WHERE p.challenge_id = c.id AND p.user_id = $${params.length}), 0) AS my_progress`;
+    }
     const { rows } = await query(
       `SELECT c.*,
               (SELECT COUNT(*)::int FROM group_challenge_participants p WHERE p.challenge_id = c.id) AS participant_count,
@@ -292,7 +301,7 @@ router.get('/groups/:id/challenges', optionalAuth, async (req, res, next) => {
        FROM group_challenges c
        WHERE c.group_id = $1
        ORDER BY c.created_at DESC`,
-      [req.params.id]
+      params
     );
     return res.json({ challenges: rows });
   } catch (err) {
@@ -315,7 +324,7 @@ router.post(
       const { title, description = '', targetDays = 7 } = req.body;
       const { rows } = await query(
         `INSERT INTO group_challenges (group_id, title, description, target_days, end_date, created_by)
-         VALUES ($1, $2, $3, $4, CURRENT_DATE + ($4 || ' days')::interval, $5)
+         VALUES ($1, $2, $3, $4::int, CURRENT_DATE + make_interval(days => $4::int), $5)
          RETURNING *`,
         [req.params.id, title, description, targetDays, req.user.id]
       );
@@ -346,9 +355,12 @@ router.post('/challenges/:id/progress', authenticate, async (req, res, next) => 
 // GET /api/community/groups/:id/events
 router.get('/groups/:id/events', optionalAuth, async (req, res, next) => {
   try {
-    const myStatusSql = req.user
-      ? `(SELECT status FROM event_attendance ea WHERE ea.event_id = e.id AND ea.user_id = ${Number(req.user.id)}) AS my_status`
-      : `NULL AS my_status`;
+    const params = [req.params.id];
+    let myStatusSql = `NULL AS my_status`;
+    if (req.user) {
+      params.push(Number(req.user.id));
+      myStatusSql = `(SELECT status FROM event_attendance ea WHERE ea.event_id = e.id AND ea.user_id = $${params.length}) AS my_status`;
+    }
     const { rows } = await query(
       `SELECT e.*,
               (SELECT COUNT(*)::int FROM event_attendance ea WHERE ea.event_id = e.id AND ea.status IN ('going', 'checked_in')) AS going_count,
@@ -357,7 +369,7 @@ router.get('/groups/:id/events', optionalAuth, async (req, res, next) => {
        FROM group_events e
        WHERE e.group_id = $1
        ORDER BY e.event_date ASC`,
-      [req.params.id]
+      params
     );
     return res.json({ events: rows });
   } catch (err) {
@@ -403,7 +415,7 @@ router.post(
       const { status } = req.body;
       const { rows } = await query(
         `INSERT INTO event_attendance (event_id, user_id, status, checked_in_at)
-         VALUES ($1, $2, $3, CASE WHEN $3 = 'checked_in' THEN NOW() ELSE NULL END)
+         VALUES ($1, $2, $3::varchar, CASE WHEN $3::varchar = 'checked_in' THEN NOW() ELSE NULL END)
          ON CONFLICT (event_id, user_id)
          DO UPDATE SET
            status = EXCLUDED.status,

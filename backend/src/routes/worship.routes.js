@@ -33,26 +33,24 @@ router.get('/songs', optionalAuth, async (req, res, next) => {
   }
 });
 
-// GET /api/worship/playlists
+// GET /api/worship/playlists (single query, avoids N+1)
 router.get('/playlists', authenticate, async (req, res, next) => {
   try {
-    const playlistsResult = await query(
-      'SELECT * FROM playlists WHERE user_id = $1 ORDER BY created_at DESC',
+    const { rows } = await query(
+      `SELECT p.*,
+              COALESCE(
+                json_agg(ws.* ORDER BY ps.added_at DESC) FILTER (WHERE ws.id IS NOT NULL),
+                '[]'::json
+              ) AS songs
+       FROM playlists p
+       LEFT JOIN playlist_songs ps ON ps.playlist_id = p.id
+       LEFT JOIN worship_songs ws ON ws.id = ps.song_id
+       WHERE p.user_id = $1
+       GROUP BY p.id
+       ORDER BY p.created_at DESC`,
       [req.user.id]
     );
-    const playlists = [];
-    for (const pl of playlistsResult.rows) {
-      const songsResult = await query(
-        `SELECT ws.*
-         FROM playlist_songs ps
-         JOIN worship_songs ws ON ws.id = ps.song_id
-         WHERE ps.playlist_id = $1
-         ORDER BY ps.added_at DESC`,
-        [pl.id]
-      );
-      playlists.push({ ...pl, songs: songsResult.rows });
-    }
-    return res.json({ playlists });
+    return res.json({ playlists: rows });
   } catch (err) {
     return next(err);
   }

@@ -1,22 +1,25 @@
-import React, { useEffect } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchCurrentUser } from './store/slices/authSlice';
 import { setOfflineStatus } from './store/slices/uiSlice';
 import Layout from './components/layout/Layout';
 import ProtectedRoute from './components/common/ProtectedRoute';
+import LoadingSpinner from './components/common/LoadingSpinner';
 
 import HomePage from './pages/HomePage';
-import DevotionDetailPage from './pages/DevotionDetailPage';
-import HistoryPage from './pages/HistoryPage';
-import CommunityPage from './pages/CommunityPage';
-import WorshipPage from './pages/WorshipPage';
-import ProfilePage from './pages/ProfilePage';
-import AdminPage from './pages/AdminPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import VerifyEmailPage from './pages/VerifyEmailPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
+
+// Route-level code splitting for secondary and admin pages
+const DevotionDetailPage = lazy(() => import('./pages/DevotionDetailPage'));
+const HistoryPage = lazy(() => import('./pages/HistoryPage'));
+const CommunityPage = lazy(() => import('./pages/CommunityPage'));
+const WorshipPage = lazy(() => import('./pages/WorshipPage'));
+const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const AdminPage = lazy(() => import('./pages/AdminPage'));
 
 export default function App() {
   const dispatch = useDispatch();
@@ -49,34 +52,36 @@ export default function App() {
   return (
     <BrowserRouter>
       <Layout>
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/devotions/:id" element={<DevotionDetailPage />} />
-          <Route path="/history" element={<HistoryPage />} />
-          <Route path="/community" element={<CommunityPage />} />
-          <Route path="/worship" element={<WorshipPage />} />
-          <Route
-            path="/profile"
-            element={
-              <ProtectedRoute>
-                <ProfilePage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin"
-            element={
-              <ProtectedRoute adminOnly>
-                <AdminPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
-          <Route path="/verify-email" element={<VerifyEmailPage />} />
-          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        <Suspense fallback={<LoadingSpinner label="Loading page..." />}>
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/devotions/:id" element={<DevotionDetailPage />} />
+            <Route path="/history" element={<HistoryPage />} />
+            <Route path="/community" element={<CommunityPage />} />
+            <Route path="/worship" element={<WorshipPage />} />
+            <Route
+              path="/profile"
+              element={
+                <ProtectedRoute>
+                  <ProfilePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute adminOnly>
+                  <AdminPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+            <Route path="/verify-email" element={<VerifyEmailPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
       </Layout>
     </BrowserRouter>
   );

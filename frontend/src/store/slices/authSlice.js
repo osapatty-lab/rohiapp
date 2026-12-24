@@ -11,10 +11,26 @@ export const fetchCurrentUser = createAsyncThunk('auth/me', async (_, { rejectWi
   }
 });
 
+const getStoredToken = () =>
+  localStorage.getItem('faithflow_token') || sessionStorage.getItem('faithflow_token');
+
+const clearStoredToken = () => {
+  localStorage.removeItem('faithflow_token');
+  sessionStorage.removeItem('faithflow_token');
+};
+
 export const loginUser = createAsyncThunk('auth/login', async (payload, { rejectWithValue }) => {
   try {
-    const res = await api.post('/auth/login', payload);
-    localStorage.setItem('faithflow_token', res.data.token);
+    const { rememberMe = false, ...body } = payload;
+    const res = await api.post('/auth/login', { ...body, rememberMe });
+    clearStoredToken();
+    if (rememberMe) {
+      localStorage.setItem('faithflow_token', res.data.token);
+      localStorage.setItem('rohiapp_remember_email', body.email);
+    } else {
+      sessionStorage.setItem('faithflow_token', res.data.token);
+      localStorage.removeItem('rohiapp_remember_email');
+    }
     return res.data;
   } catch (err) {
     return rejectWithValue(err.response?.data?.error || 'Login failed');
@@ -61,9 +77,9 @@ export const updatePreferences = createAsyncThunk('auth/updatePreferences', asyn
 
 const initialState = {
   user: null,
-  token: localStorage.getItem('faithflow_token'),
+  token: getStoredToken(),
   loading: false,
-  initialized: !localStorage.getItem('faithflow_token'),
+  initialized: !getStoredToken(),
   error: null
 };
 
@@ -75,7 +91,7 @@ const authSlice = createSlice({
       state.user = null;
       state.token = null;
       state.error = null;
-      localStorage.removeItem('faithflow_token');
+      clearStoredToken();
       disconnectSocket();
     },
     setUser(state, action) {
@@ -106,7 +122,7 @@ const authSlice = createSlice({
         state.initialized = true;
         state.user = null;
         state.token = null;
-        localStorage.removeItem('faithflow_token');
+        clearStoredToken();
       })
       .addCase(loginUser.pending, (state) => {
         state.loading = true;

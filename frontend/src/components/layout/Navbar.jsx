@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { logout } from '../../store/slices/authSlice';
 import { toggleDarkMode, toggleHighContrast } from '../../store/slices/uiSlice';
+import { ADMIN_ROLES } from '../common/ProtectedRoute';
 
 const navLinks = [
   { to: '/', label: 'Today' },
@@ -69,7 +70,7 @@ export default function Navbar() {
               {item.label}
             </NavLink>
           ))}
-          {user?.role === 'admin' && (
+          {ADMIN_ROLES.includes(user?.role) && (
             <NavLink
               to="/admin"
               className={({ isActive }) =>

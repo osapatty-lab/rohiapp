@@ -24,7 +24,8 @@ async function ensureCsrfToken() {
 }
 
 api.interceptors.request.use(async (config) => {
-  const token = localStorage.getItem('faithflow_token');
+  const token =
+    localStorage.getItem('faithflow_token') || sessionStorage.getItem('faithflow_token');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }

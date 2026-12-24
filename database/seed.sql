@@ -8,7 +8,7 @@ INSERT INTO users (email, password_hash, username, bio, is_verified, role, curre
 VALUES
   (
     'admin@faithflow.app',
-    '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy',
+    '$2a$10$7S7E03BTJjUIcq9FBgSoDuxVW2RPGcDQ90DXDSBfNUsyifHLyKQDm',
     'pastor_alex',
     'Youth & Young Adults pastor building daily rhythms of grace and Scripture.',
     TRUE,
@@ -20,7 +20,7 @@ VALUES
   ),
   (
     'maya@faithflow.app',
-    '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy',
+    '$2a$10$p.FCztImsVVzKZzHKnFijOzuse/Zb/zVp..2FNBP7rNRvpw2RwNJe',
     'maya_grace',
     'Coffee, lo-fi worship, and learning to trust the slow process.',
     TRUE,
@@ -32,7 +32,7 @@ VALUES
   ),
   (
     'jordan@faithflow.app',
-    '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy',
+    '$2a$10$p.FCztImsVVzKZzHKnFijOzuse/Zb/zVp..2FNBP7rNRvpw2RwNJe',
     'jordan_k',
     'CS student, small group host, and late-night prayer warrior.',
     TRUE,
@@ -41,10 +41,58 @@ VALUES
     8,
     CURRENT_DATE - INTERVAL '1 day',
     '{"scripture_version": "KJV", "worship_styles": ["Gospel", "Contemporary"], "notification_frequency": "weekly", "content_filters": []}'::jsonb
+  ),
+  (
+    'superadmin@faithflow.app',
+    '$2a$10$7S7E03BTJjUIcq9FBgSoDuxVW2RPGcDQ90DXDSBfNUsyifHLyKQDm',
+    'rohi_superadmin',
+    'System Super Administrator overseeing security, backups, and settings.',
+    TRUE,
+    'super_admin',
+    10,
+    10,
+    CURRENT_DATE - INTERVAL '1 day',
+    '{"scripture_version": "NIV", "worship_styles": ["Contemporary"], "notification_frequency": "daily", "content_filters": []}'::jsonb
+  ),
+  (
+    'content@faithflow.app',
+    '$2a$10$p.FCztImsVVzKZzHKnFijOzuse/Zb/zVp..2FNBP7rNRvpw2RwNJe',
+    'content_lead',
+    'Content Manager curating daily devotionals and announcements.',
+    TRUE,
+    'content_manager',
+    7,
+    14,
+    CURRENT_DATE - INTERVAL '1 day',
+    '{"scripture_version": "ESV", "worship_styles": ["Acoustic"], "notification_frequency": "daily", "content_filters": []}'::jsonb
+  ),
+  (
+    'social@faithflow.app',
+    '$2a$10$p.FCztImsVVzKZzHKnFijOzuse/Zb/zVp..2FNBP7rNRvpw2RwNJe',
+    'social_lead',
+    'Social Media Manager handling podcasts, YouTube, Facebook, and Instagram.',
+    TRUE,
+    'social_media_manager',
+    4,
+    9,
+    CURRENT_DATE - INTERVAL '1 day',
+    '{"scripture_version": "NIV", "worship_styles": ["Gospel"], "notification_frequency": "daily", "content_filters": []}'::jsonb
+  ),
+  (
+    'analytics@faithflow.app',
+    '$2a$10$p.FCztImsVVzKZzHKnFijOzuse/Zb/zVp..2FNBP7rNRvpw2RwNJe',
+    'insights_viewer',
+    'Analytics Viewer reviewing engagement metrics and growth reports.',
+    TRUE,
+    'analytics_viewer',
+    2,
+    6,
+    CURRENT_DATE - INTERVAL '1 day',
+    '{"scripture_version": "NIV", "worship_styles": ["Contemporary"], "notification_frequency": "weekly", "content_filters": []}'::jsonb
   )
 ON CONFLICT (email) DO NOTHING;
 
--- Note: For production or custom local logins, re-hash passwords with backend script or register a new account.
+-- Real bcrypt hashes (cost 10) for Admin123! and Faith123! are configured above.
 
 -- Seed 5 Devotions (350-450 words each, original Gen-Z devotional writing)
 INSERT INTO devotions (
@@ -268,3 +316,130 @@ VALUES
   ((SELECT id FROM users WHERE email = 'maya@faithflow.app'), 'first_devotion', 'First Step', 'Completed your first daily devotion on FaithFlow.'),
   ((SELECT id FROM users WHERE email = 'admin@faithflow.app'), 'streak_7', '7-Day Rhythm', 'Completed devotions for 7 consecutive days.')
 ON CONFLICT DO NOTHING;
+
+-- Seed Announcements
+INSERT INTO announcements (title, content, image_url, link_url, priority_level, visibility, is_active, published_at, expires_at, created_by)
+VALUES
+  (
+    'Spring Youth Worship Night',
+    'Join us this Friday at 7:00 PM for an acoustic worship evening, testimonies, and coffee fellowship in the Main Hall.',
+    'https://picsum.photos/seed/rohi-worship-night/800/400',
+    'https://rohiapp.org/events/worship-night',
+    5,
+    'all',
+    TRUE,
+    NOW() - INTERVAL '1 day',
+    NOW() + INTERVAL '14 days',
+    (SELECT id FROM users WHERE email = 'admin@faithflow.app')
+  ),
+  (
+    'New 21-Day Psalms Reading Plan',
+    'Start building a consistent daily scripture rhythm with our community reading plan starting next Monday.',
+    'https://picsum.photos/seed/rohi-psalms-plan/800/400',
+    'https://rohiapp.org/plans/psalms-21',
+    3,
+    'public',
+    TRUE,
+    NOW(),
+    NOW() + INTERVAL '30 days',
+    (SELECT id FROM users WHERE email = 'admin@faithflow.app')
+  )
+ON CONFLICT DO NOTHING;
+
+-- Seed Media Platforms
+INSERT INTO media_platforms (platform_name, platform_url, embed_code, metadata, is_active)
+VALUES
+  (
+    'podcast',
+    'https://feeds.rohiapp.org/daily-devotional.xml',
+    '',
+    '{"title": "RohiApp Daily Bread", "description": "Short daily Scripture reflections and prayers.", "cover_art": "https://picsum.photos/seed/rohi-podcast/400/400", "category_tags": ["devotional", "youth", "prayer"], "schedule": "daily-06:00"}'::jsonb,
+    TRUE
+  ),
+  (
+    'youtube',
+    'https://www.youtube.com/@rohiappchurch',
+    '<iframe width="560" height="315" src="https://www.youtube.com/embed/videoseries?list=PLexample" title="RohiApp YouTube Playlist" frameborder="0" allowfullscreen></iframe>',
+    '{"privacy": "public", "thumbnail_url": "https://picsum.photos/seed/rohi-yt/640/360", "playlist_id": "PLexample"}'::jsonb,
+    TRUE
+  ),
+  (
+    'facebook',
+    'https://www.facebook.com/rohiappchurch',
+    '',
+    '{"community_url": "https://www.facebook.com/groups/rohiapp", "event_sync": true, "schedule": "weekly"}'::jsonb,
+    TRUE
+  ),
+  (
+    'instagram',
+    'https://www.instagram.com/rohiappchurch',
+    '',
+    '{"story_integration": true, "hashtags": ["#RohiApp", "#DailyDevotion", "#FaithFlow", "#GenZFaith"]}'::jsonb,
+    TRUE
+  )
+ON CONFLICT DO NOTHING;
+
+-- Seed Podcast Episodes
+INSERT INTO podcast_episodes (title, description, audio_file_url, cover_image_url, category_tags, duration, publish_date, is_published, created_by)
+VALUES
+  (
+    'Finding Peace in a Noisy World',
+    'A 4-minute morning reflection on Philippians 4:6-7 with guided breathing and prayer.',
+    'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3',
+    'https://picsum.photos/seed/ep1/400/400',
+    ARRAY['peace', 'prayer', 'anxiety'],
+    252,
+    NOW() - INTERVAL '1 day',
+    TRUE,
+    (SELECT id FROM users WHERE email = 'admin@faithflow.app')
+  ),
+  (
+    'Building Habits That Last',
+    'Practical ways to stay rooted in Scripture during busy college and work seasons.',
+    'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3',
+    'https://picsum.photos/seed/ep2/400/400',
+    ARRAY['habits', 'growth'],
+    218,
+    NOW() + INTERVAL '2 days',
+    FALSE,
+    (SELECT id FROM users WHERE email = 'admin@faithflow.app')
+  )
+ON CONFLICT DO NOTHING;
+
+-- Seed Social Links
+INSERT INTO social_links (platform_name, url, icon_class, is_active, display_order)
+VALUES
+  ('youtube', 'https://www.youtube.com/@rohiappchurch', 'fab fa-youtube', TRUE, 1),
+  ('facebook', 'https://www.facebook.com/rohiappchurch', 'fab fa-facebook', TRUE, 2),
+  ('instagram', 'https://www.instagram.com/rohiappchurch', 'fab fa-instagram', TRUE, 3),
+  ('twitter', 'https://x.com/rohiappchurch', 'fab fa-x-twitter', TRUE, 4)
+ON CONFLICT DO NOTHING;
+
+-- Seed Default System Settings
+INSERT INTO system_settings (key, value)
+VALUES
+  (
+    'branding',
+    '{"app_name": "RohiApp", "logo_url": "/rohi-logo.png", "primary_color": "#009833", "secondary_color": "#006B24", "accent_color": "#D99B26"}'::jsonb
+  ),
+  (
+    'notifications',
+    '{"daily_push": true, "email_digest": true, "announcement_alerts": true, "quiet_hours_start": "22:00", "quiet_hours_end": "07:00"}'::jsonb
+  ),
+  (
+    'maintenance',
+    '{"enabled": false, "message": "RohiApp is undergoing scheduled maintenance. Please check back shortly."}'::jsonb
+  ),
+  (
+    'backup',
+    '{"schedule": "daily", "retention_days": 30, "time_utc": "02:00", "auto_enabled": true}'::jsonb
+  ),
+  (
+    'security',
+    '{"session_timeout_minutes": 60, "require_2fa_for_admins": false, "ip_allowlist": [], "max_login_attempts": 5}'::jsonb
+  ),
+  (
+    'currency',
+    '{"code": "GHS", "symbol": "₵", "locale": "en-GH", "label": "Ghanaian Cedi"}'::jsonb
+  )
+ON CONFLICT (key) DO NOTHING;

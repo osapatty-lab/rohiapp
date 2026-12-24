@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Music, Sparkles } from 'lucide-react';
+import { Music, Sparkles, Radio, ExternalLink } from 'lucide-react';
+import api from '../services/api';
 import { fetchWorshipSongs, fetchPlaylists, addSongToPlaylist } from '../store/slices/worshipSlice';
 import { addToast } from '../store/slices/uiSlice';
 import { getOfflineSongs, saveSongOffline, removeSongOffline } from '../services/offlineStorage';
@@ -16,6 +17,7 @@ export default function WorshipPage() {
   const [style, setStyle] = useState('All');
   const [currentSong, setCurrentSong] = useState(null);
   const [offlineIds, setOfflineIds] = useState([]);
+  const [media, setMedia] = useState({ platforms: [], episodes: [] });
   const audioRef = useRef(null);
 
   useEffect(() => {
@@ -25,6 +27,10 @@ export default function WorshipPage() {
   useEffect(() => {
     if (user) dispatch(fetchPlaylists());
     setOfflineIds(getOfflineSongs().map((s) => s.id));
+    api
+      .get('/public/media')
+      .then((res) => setMedia({ platforms: res.data.platforms || [], episodes: res.data.episodes || [] }))
+      .catch(() => {});
   }, [dispatch, user]);
 
   const handlePlayToggle = (song) => {
@@ -146,6 +152,64 @@ export default function WorshipPage() {
       </section>
 
       <PlaylistManager />
+
+      {/* Published Podcast Episodes */}
+      {media.episodes.length > 0 && (
+        <section className="space-y-3" aria-label="Podcast episodes">
+          <h2 className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-wider text-primary">
+            <Radio className="h-4 w-4" aria-hidden="true" />
+            Podcast Episodes
+          </h2>
+          <div className="grid gap-4 md:grid-cols-2">
+            {media.episodes.map((ep) => (
+              <div key={ep.id} className="card space-y-3 p-4">
+                <div className="flex items-start gap-3">
+                  {ep.cover_image_url && (
+                    <img
+                      src={ep.cover_image_url}
+                      alt={ep.title}
+                      className="h-14 w-14 rounded-xl object-cover shrink-0"
+                    />
+                  )}
+                  <div>
+                    <h3 className="text-sm font-bold text-ink dark:text-white">{ep.title}</h3>
+                    <p className="mt-0.5 text-xs text-slate-500">{ep.description}</p>
+                  </div>
+                </div>
+                <audio controls preload="none" className="w-full" aria-label={`Podcast episode ${ep.title}`}>
+                  <source src={ep.audio_file_url} type="audio/mpeg" />
+                </audio>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Active Media Platforms */}
+      {media.platforms.length > 0 && (
+        <section className="space-y-3" aria-label="Media platforms">
+          <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500">
+            Connect &amp; Watch
+          </h2>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {media.platforms.map((p) => (
+              <a
+                key={p.id}
+                href={p.platform_url}
+                target="_blank"
+                rel="noreferrer"
+                className="card flex items-center justify-between gap-2 p-4 transition hover:border-primary"
+              >
+                <div>
+                  <p className="text-xs font-bold uppercase text-primary">{p.platform_name}</p>
+                  <p className="truncate text-xs text-slate-500">{p.metadata?.title || 'Open channel'}</p>
+                </div>
+                <ExternalLink className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

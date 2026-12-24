@@ -21,6 +21,17 @@ Mutating requests (`POST`, `PUT`, `DELETE`) verify the double-submit CSRF cookie
 
 ---
 
+## Public Content (`/api/public`)
+
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| `GET` | `/api/public/announcements` | Optional | Active, published, non-expired announcements ordered by priority (`private` visible only when authenticated) |
+| `GET` | `/api/public/media` | Public | Active media platforms and published podcast episodes |
+| `GET` | `/api/public/social-links` | Public | Active social links ordered by `display_order` |
+| `GET` | `/api/public/branding` | Public | App branding configuration and maintenance mode status |
+
+---
+
 ## Authentication (`/api/auth`)
 
 | Method | Endpoint | Auth | Body | Description |
@@ -98,19 +109,72 @@ Mutating requests (`POST`, `PUT`, `DELETE`) verify the double-submit CSRF cookie
 
 ---
 
-## Admin CMS (`/api/admin`, requires `role = 'admin'`)
+## Admin Panel (`/api/admin`)
 
+Requires Bearer token with one of the admin roles: `super_admin` / `admin` (full access), `content_manager` (devotionals, announcements, reports), `social_media_manager` (media platforms, podcast episodes, social links), or `analytics_viewer` (read-only access to dashboards and lists).
+
+### Media Uploads & Dashboard
+| Method | Endpoint | Allowed Roles | Description |
+|--------|----------|---------------|-------------|
+| `POST` | `/api/admin/upload` | `super_admin`, `content_manager`, `social_media_manager` | Multipart upload (`file`, max 50MB: mp3, wav, ogg, mp4, webm, images). Returns `{ url, filename, mimetype, size }`. |
+| `GET` | `/api/admin/analytics` | All admin roles | Engagement, devotionals, announcements, podcasts, active platforms, community stats, and recent activity timeline. |
+| `GET` | `/api/admin/system-status` | All admin roles | API health, DB ping latency (ms), memory usage, uptime, maintenance mode, backups, recent audit logs. |
+| `GET` | `/api/admin/audit-logs` | All admin roles | Last 100 admin audit trail entries. |
+
+### Content Management — Devotionals
+| Method | Endpoint | Allowed Roles | Description |
+|--------|----------|---------------|-------------|
+| `GET` | `/api/admin/devotionals/list` (alias: `/devotions`) | `content_manager`, `analytics_viewer` | All devotions including drafts and scheduled items. |
+| `GET` | `/api/admin/devotionals/:id` | `content_manager`, `analytics_viewer` | Single devotional details. |
+| `POST` | `/api/admin/devotionals/create` (alias: `/devotions`) | `content_manager` | Create or schedule devotional (supports `prayer_request`, `publish_date`, `audio_file_url`, `video_file_url`, `discussion_prompt`, `is_published`). |
+| `PUT` | `/api/admin/devotionals/update/:id` (alias: `/devotions/:id`) | `content_manager` | Update devotional (increments `version`). |
+| `DELETE` | `/api/admin/devotionals/delete/:id` (alias: `/devotions/:id`) | `content_manager` | Delete devotional. |
+
+### Content Management — Announcements
+| Method | Endpoint | Allowed Roles | Description |
+|--------|----------|---------------|-------------|
+| `GET` | `/api/admin/announcements/list` | `content_manager`, `analytics_viewer` | List announcements (filters: `priority`, `visibility`, `active`, `from`, `to`). |
+| `POST` | `/api/admin/announcements/create` | `content_manager` | Create announcement with priority (1–5), visibility (`all`/`public`/`private`), image, link, and schedule. |
+| `PUT` | `/api/admin/announcements/update/:id` | `content_manager` | Update announcement. |
+| `DELETE` | `/api/admin/announcements/delete/:id` | `content_manager` | Delete announcement. |
+
+### Social Media & Podcast Integration
+| Method | Endpoint | Allowed Roles | Description |
+|--------|----------|---------------|-------------|
+| `GET` | `/api/admin/media-platforms/list` | `social_media_manager`, `analytics_viewer` | List YouTube, Facebook, Instagram, and Podcast platform configs. |
+| `POST` | `/api/admin/media-platforms/create` | `social_media_manager` | Create media platform entry with URL, embed code, and metadata JSON. |
+| `PUT` | `/api/admin/media-platforms/update/:id` | `social_media_manager` | Update media platform config or toggle active state. |
+| `DELETE` | `/api/admin/media-platforms/delete/:id` | `social_media_manager` | Delete media platform entry. |
+| `GET` | `/api/admin/podcast-episodes/list` | `social_media_manager`, `analytics_viewer` | List podcast episodes. |
+| `POST` | `/api/admin/podcast-episodes/create` | `social_media_manager` | Create podcast episode with audio URL, duration, tags, cover art, and schedule. |
+| `PUT` | `/api/admin/podcast-episodes/update/:id` | `social_media_manager` | Update podcast episode. |
+| `DELETE` | `/api/admin/podcast-episodes/delete/:id` | `social_media_manager` | Delete podcast episode. |
+| `GET` | `/api/admin/social-links/list` | `social_media_manager`, `analytics_viewer` | List social links ordered by `display_order`. |
+| `POST` | `/api/admin/social-links/create` | `social_media_manager` | Create social link (`youtube`, `facebook`, `instagram`, `twitter`). |
+| `PUT` | `/api/admin/social-links/update/:id` | `social_media_manager` | Update social link. |
+| `DELETE` | `/api/admin/social-links/delete/:id` | `social_media_manager` | Delete social link. |
+
+### User Management (`super_admin` / `admin` only)
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `GET` | `/api/admin/analytics` | DAU, completion rate, bookmarks, shares, comments, prayers, groups, pending reports |
-| `GET` | `/api/admin/devotions` | All devotions including unpublished/scheduled |
-| `POST` | `/api/admin/devotions` | Create or schedule devotion |
-| `PUT` | `/api/admin/devotions/:id` | Update devotion |
-| `DELETE` | `/api/admin/devotions/:id` | Delete devotion |
-| `GET` | `/api/admin/users` | List all users |
-| `PUT` | `/api/admin/users/:id` | Update user role or verification status |
-| `GET` | `/api/admin/reports` | List moderation reports |
-| `PUT` | `/api/admin/reports/:id` | Update report status (`pending`, `reviewed`, `dismissed`, `removed`) |
+| `GET` | `/api/admin/users/list` (alias: `/users`) | List users (filters: `search`, `role`, `status=active|banned`). |
+| `GET` | `/api/admin/users/export` | Export all users as CSV download. |
+| `GET` | `/api/admin/users/:id` | User details + recent completions, comments, prayers, and admin audit events. |
+| `PUT` | `/api/admin/users/update/:id` (alias: `/users/:id`) | Update user role, verification, or ban status. |
+| `POST` | `/api/admin/users/ban/:id` | Ban/suspend user account (prevents login). |
+| `POST` | `/api/admin/users/unban/:id` | Unban user account. |
+| `POST` | `/api/admin/users/reset-password/:id` | Generate and send password reset link for user. |
+| `POST` | `/api/admin/users/bulk` | Bulk `ban`, `unban`, or `role` update for selected `userIds`. |
+| `DELETE` | `/api/admin/users/delete/:id` | Delete user account (cannot delete self). |
+
+### System Configuration, Backups & Reports
+| Method | Endpoint | Allowed Roles | Description |
+|--------|----------|---------------|-------------|
+| `GET` | `/api/admin/settings` | All admin roles | Retrieve `branding`, `notifications`, `maintenance`, `backup`, and `security` settings. |
+| `PUT` | `/api/admin/settings/update` | `super_admin` / `admin` | Update system settings. |
+| `POST` | `/api/admin/backup/create` | `super_admin` / `admin` | Create JSON snapshot backup and record it in `system_backups`. |
+| `GET` | `/api/admin/reports` | `content_manager`, `analytics_viewer` | List moderation reports. |
+| `PUT` | `/api/admin/reports/:id` | `content_manager` | Update report status (`pending`, `reviewed`, `dismissed`, `removed`). |
 
 ---
 

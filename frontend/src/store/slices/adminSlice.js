@@ -1,48 +1,310 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import api from '../../services/api';
 
+const errMsg = (err, fallback) => err.response?.data?.error || fallback;
+
+// Analytics & System
 export const fetchAdminAnalytics = createAsyncThunk('admin/analytics', async (_, { rejectWithValue }) => {
   try {
     const res = await api.get('/admin/analytics');
     return res.data.analytics;
   } catch (err) {
-    return rejectWithValue(err.response?.data?.error || 'Failed to load analytics');
+    return rejectWithValue(errMsg(err, 'Failed to load analytics'));
   }
 });
 
+export const fetchSystemStatus = createAsyncThunk('admin/systemStatus', async (_, { rejectWithValue }) => {
+  try {
+    const res = await api.get('/admin/system-status');
+    return res.data.status;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to load system status'));
+  }
+});
+
+export const fetchAdminSettings = createAsyncThunk('admin/settings', async (_, { rejectWithValue }) => {
+  try {
+    const res = await api.get('/admin/settings');
+    return res.data.settings;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to load settings'));
+  }
+});
+
+export const updateAdminSettings = createAsyncThunk('admin/updateSettings', async (settings, { rejectWithValue }) => {
+  try {
+    const res = await api.put('/admin/settings/update', { settings });
+    return res.data.settings;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to update settings'));
+  }
+});
+
+export const createSystemBackup = createAsyncThunk('admin/createBackup', async (_, { rejectWithValue }) => {
+  try {
+    const res = await api.post('/admin/backup/create');
+    return res.data.backup;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to create backup'));
+  }
+});
+
+export const fetchAuditLogs = createAsyncThunk('admin/auditLogs', async (_, { rejectWithValue }) => {
+  try {
+    const res = await api.get('/admin/audit-logs');
+    return res.data.logs;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to load audit logs'));
+  }
+});
+
+// Devotionals
 export const fetchAdminDevotions = createAsyncThunk('admin/devotions', async (_, { rejectWithValue }) => {
   try {
-    const res = await api.get('/admin/devotions');
+    const res = await api.get('/admin/devotionals/list');
     return res.data.devotions;
   } catch (err) {
-    return rejectWithValue(err.response?.data?.error || 'Failed to load devotions');
+    return rejectWithValue(errMsg(err, 'Failed to load devotions'));
   }
 });
 
 export const createAdminDevotion = createAsyncThunk('admin/createDevotion', async (payload, { rejectWithValue }) => {
   try {
-    const res = await api.post('/admin/devotions', payload);
+    const res = await api.post('/admin/devotionals/create', payload);
     return res.data.devotion;
   } catch (err) {
-    return rejectWithValue(err.response?.data?.error || 'Failed to create devotion');
+    return rejectWithValue(errMsg(err, 'Failed to create devotion'));
   }
 });
 
-export const fetchAdminUsers = createAsyncThunk('admin/users', async (_, { rejectWithValue }) => {
+export const updateAdminDevotion = createAsyncThunk('admin/updateDevotion', async ({ id, data }, { rejectWithValue }) => {
   try {
-    const res = await api.get('/admin/users');
+    const res = await api.put(`/admin/devotionals/update/${id}`, data);
+    return res.data.devotion;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to update devotion'));
+  }
+});
+
+export const deleteAdminDevotion = createAsyncThunk('admin/deleteDevotion', async (id, { rejectWithValue }) => {
+  try {
+    await api.delete(`/admin/devotionals/delete/${id}`);
+    return id;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to delete devotion'));
+  }
+});
+
+// Announcements
+export const fetchAnnouncements = createAsyncThunk('admin/announcements', async (params = {}, { rejectWithValue }) => {
+  try {
+    const res = await api.get('/admin/announcements/list', { params });
+    return res.data.announcements;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to load announcements'));
+  }
+});
+
+export const createAnnouncement = createAsyncThunk('admin/createAnnouncement', async (payload, { rejectWithValue }) => {
+  try {
+    const res = await api.post('/admin/announcements/create', payload);
+    return res.data.announcement;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to create announcement'));
+  }
+});
+
+export const updateAnnouncement = createAsyncThunk('admin/updateAnnouncement', async ({ id, data }, { rejectWithValue }) => {
+  try {
+    const res = await api.put(`/admin/announcements/update/${id}`, data);
+    return res.data.announcement;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to update announcement'));
+  }
+});
+
+export const deleteAnnouncement = createAsyncThunk('admin/deleteAnnouncement', async (id, { rejectWithValue }) => {
+  try {
+    await api.delete(`/admin/announcements/delete/${id}`);
+    return id;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to delete announcement'));
+  }
+});
+
+// Media Platforms
+export const fetchMediaPlatforms = createAsyncThunk('admin/mediaPlatforms', async (_, { rejectWithValue }) => {
+  try {
+    const res = await api.get('/admin/media-platforms/list');
+    return res.data.platforms;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to load media platforms'));
+  }
+});
+
+export const createMediaPlatform = createAsyncThunk('admin/createMediaPlatform', async (payload, { rejectWithValue }) => {
+  try {
+    const res = await api.post('/admin/media-platforms/create', payload);
+    return res.data.platform;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to create media platform'));
+  }
+});
+
+export const updateMediaPlatform = createAsyncThunk('admin/updateMediaPlatform', async ({ id, data }, { rejectWithValue }) => {
+  try {
+    const res = await api.put(`/admin/media-platforms/update/${id}`, data);
+    return res.data.platform;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to update media platform'));
+  }
+});
+
+export const deleteMediaPlatform = createAsyncThunk('admin/deleteMediaPlatform', async (id, { rejectWithValue }) => {
+  try {
+    await api.delete(`/admin/media-platforms/delete/${id}`);
+    return id;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to delete media platform'));
+  }
+});
+
+// Podcast Episodes
+export const fetchPodcastEpisodes = createAsyncThunk('admin/podcastEpisodes', async (_, { rejectWithValue }) => {
+  try {
+    const res = await api.get('/admin/podcast-episodes/list');
+    return res.data.episodes;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to load podcast episodes'));
+  }
+});
+
+export const createPodcastEpisode = createAsyncThunk('admin/createPodcastEpisode', async (payload, { rejectWithValue }) => {
+  try {
+    const res = await api.post('/admin/podcast-episodes/create', payload);
+    return res.data.episode;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to create podcast episode'));
+  }
+});
+
+export const updatePodcastEpisode = createAsyncThunk('admin/updatePodcastEpisode', async ({ id, data }, { rejectWithValue }) => {
+  try {
+    const res = await api.put(`/admin/podcast-episodes/update/${id}`, data);
+    return res.data.episode;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to update podcast episode'));
+  }
+});
+
+export const deletePodcastEpisode = createAsyncThunk('admin/deletePodcastEpisode', async (id, { rejectWithValue }) => {
+  try {
+    await api.delete(`/admin/podcast-episodes/delete/${id}`);
+    return id;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to delete podcast episode'));
+  }
+});
+
+// Social Links
+export const fetchSocialLinks = createAsyncThunk('admin/socialLinks', async (_, { rejectWithValue }) => {
+  try {
+    const res = await api.get('/admin/social-links/list');
+    return res.data.links;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to load social links'));
+  }
+});
+
+export const createSocialLink = createAsyncThunk('admin/createSocialLink', async (payload, { rejectWithValue }) => {
+  try {
+    const res = await api.post('/admin/social-links/create', payload);
+    return res.data.link;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to create social link'));
+  }
+});
+
+export const updateSocialLink = createAsyncThunk('admin/updateSocialLink', async ({ id, data }, { rejectWithValue }) => {
+  try {
+    const res = await api.put(`/admin/social-links/update/${id}`, data);
+    return res.data.link;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to update social link'));
+  }
+});
+
+export const deleteSocialLink = createAsyncThunk('admin/deleteSocialLink', async (id, { rejectWithValue }) => {
+  try {
+    await api.delete(`/admin/social-links/delete/${id}`);
+    return id;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to delete social link'));
+  }
+});
+
+// Users
+export const fetchAdminUsers = createAsyncThunk('admin/users', async (params = {}, { rejectWithValue }) => {
+  try {
+    const res = await api.get('/admin/users/list', { params });
     return res.data.users;
   } catch (err) {
-    return rejectWithValue(err.response?.data?.error || 'Failed to load users');
+    return rejectWithValue(errMsg(err, 'Failed to load users'));
   }
 });
 
+export const updateAdminUser = createAsyncThunk('admin/updateUser', async ({ id, data }, { rejectWithValue }) => {
+  try {
+    const res = await api.put(`/admin/users/update/${id}`, data);
+    return res.data.user;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to update user'));
+  }
+});
+
+export const banAdminUser = createAsyncThunk('admin/banUser', async ({ id, reason = '' }, { rejectWithValue }) => {
+  try {
+    const res = await api.post(`/admin/users/ban/${id}`, { reason });
+    return res.data.user;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to ban user'));
+  }
+});
+
+export const unbanAdminUser = createAsyncThunk('admin/unbanUser', async (id, { rejectWithValue }) => {
+  try {
+    const res = await api.post(`/admin/users/unban/${id}`);
+    return res.data.user;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to unban user'));
+  }
+});
+
+export const deleteAdminUser = createAsyncThunk('admin/deleteUser', async (id, { rejectWithValue }) => {
+  try {
+    await api.delete(`/admin/users/delete/${id}`);
+    return id;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to delete user'));
+  }
+});
+
+// Reports
 export const fetchAdminReports = createAsyncThunk('admin/reports', async (_, { rejectWithValue }) => {
   try {
     const res = await api.get('/admin/reports');
     return res.data.reports;
   } catch (err) {
-    return rejectWithValue(err.response?.data?.error || 'Failed to load reports');
+    return rejectWithValue(errMsg(err, 'Failed to load reports'));
+  }
+});
+
+export const updateAdminReport = createAsyncThunk('admin/updateReport', async ({ id, status }, { rejectWithValue }) => {
+  try {
+    const res = await api.put(`/admin/reports/${id}`, { status });
+    return res.data.report;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to update report'));
   }
 });
 
@@ -50,7 +312,14 @@ const adminSlice = createSlice({
   name: 'admin',
   initialState: {
     analytics: null,
+    systemStatus: null,
+    settings: {},
+    auditLogs: [],
     devotions: [],
+    announcements: [],
+    mediaPlatforms: [],
+    podcastEpisodes: [],
+    socialLinks: [],
     users: [],
     reports: [],
     loading: false
@@ -61,17 +330,119 @@ const adminSlice = createSlice({
       .addCase(fetchAdminAnalytics.fulfilled, (state, action) => {
         state.analytics = action.payload;
       })
+      .addCase(fetchSystemStatus.fulfilled, (state, action) => {
+        state.systemStatus = action.payload;
+      })
+      .addCase(fetchAdminSettings.fulfilled, (state, action) => {
+        state.settings = action.payload;
+      })
+      .addCase(updateAdminSettings.fulfilled, (state, action) => {
+        state.settings = action.payload;
+      })
+      .addCase(createSystemBackup.fulfilled, (state, action) => {
+        if (state.systemStatus) {
+          state.systemStatus.backups = [action.payload, ...(state.systemStatus.backups || [])];
+        }
+      })
+      .addCase(fetchAuditLogs.fulfilled, (state, action) => {
+        state.auditLogs = action.payload;
+      })
+      // Devotions
       .addCase(fetchAdminDevotions.fulfilled, (state, action) => {
         state.devotions = action.payload;
       })
       .addCase(createAdminDevotion.fulfilled, (state, action) => {
         state.devotions.unshift(action.payload);
       })
+      .addCase(updateAdminDevotion.fulfilled, (state, action) => {
+        const idx = state.devotions.findIndex((d) => d.id === action.payload.id);
+        if (idx !== -1) state.devotions[idx] = action.payload;
+      })
+      .addCase(deleteAdminDevotion.fulfilled, (state, action) => {
+        state.devotions = state.devotions.filter((d) => d.id !== action.payload);
+      })
+      // Announcements
+      .addCase(fetchAnnouncements.fulfilled, (state, action) => {
+        state.announcements = action.payload;
+      })
+      .addCase(createAnnouncement.fulfilled, (state, action) => {
+        state.announcements.unshift(action.payload);
+      })
+      .addCase(updateAnnouncement.fulfilled, (state, action) => {
+        const idx = state.announcements.findIndex((a) => a.id === action.payload.id);
+        if (idx !== -1) state.announcements[idx] = action.payload;
+      })
+      .addCase(deleteAnnouncement.fulfilled, (state, action) => {
+        state.announcements = state.announcements.filter((a) => a.id !== action.payload);
+      })
+      // Media Platforms
+      .addCase(fetchMediaPlatforms.fulfilled, (state, action) => {
+        state.mediaPlatforms = action.payload;
+      })
+      .addCase(createMediaPlatform.fulfilled, (state, action) => {
+        state.mediaPlatforms.unshift(action.payload);
+      })
+      .addCase(updateMediaPlatform.fulfilled, (state, action) => {
+        const idx = state.mediaPlatforms.findIndex((p) => p.id === action.payload.id);
+        if (idx !== -1) state.mediaPlatforms[idx] = action.payload;
+      })
+      .addCase(deleteMediaPlatform.fulfilled, (state, action) => {
+        state.mediaPlatforms = state.mediaPlatforms.filter((p) => p.id !== action.payload);
+      })
+      // Podcast Episodes
+      .addCase(fetchPodcastEpisodes.fulfilled, (state, action) => {
+        state.podcastEpisodes = action.payload;
+      })
+      .addCase(createPodcastEpisode.fulfilled, (state, action) => {
+        state.podcastEpisodes.unshift(action.payload);
+      })
+      .addCase(updatePodcastEpisode.fulfilled, (state, action) => {
+        const idx = state.podcastEpisodes.findIndex((e) => e.id === action.payload.id);
+        if (idx !== -1) state.podcastEpisodes[idx] = action.payload;
+      })
+      .addCase(deletePodcastEpisode.fulfilled, (state, action) => {
+        state.podcastEpisodes = state.podcastEpisodes.filter((e) => e.id !== action.payload);
+      })
+      // Social Links
+      .addCase(fetchSocialLinks.fulfilled, (state, action) => {
+        state.socialLinks = action.payload;
+      })
+      .addCase(createSocialLink.fulfilled, (state, action) => {
+        state.socialLinks.push(action.payload);
+      })
+      .addCase(updateSocialLink.fulfilled, (state, action) => {
+        const idx = state.socialLinks.findIndex((l) => l.id === action.payload.id);
+        if (idx !== -1) state.socialLinks[idx] = action.payload;
+      })
+      .addCase(deleteSocialLink.fulfilled, (state, action) => {
+        state.socialLinks = state.socialLinks.filter((l) => l.id !== action.payload);
+      })
+      // Users
       .addCase(fetchAdminUsers.fulfilled, (state, action) => {
         state.users = action.payload;
       })
+      .addCase(updateAdminUser.fulfilled, (state, action) => {
+        const idx = state.users.findIndex((u) => u.id === action.payload.id);
+        if (idx !== -1) state.users[idx] = { ...state.users[idx], ...action.payload };
+      })
+      .addCase(banAdminUser.fulfilled, (state, action) => {
+        const idx = state.users.findIndex((u) => u.id === action.payload.id);
+        if (idx !== -1) state.users[idx] = { ...state.users[idx], ...action.payload };
+      })
+      .addCase(unbanAdminUser.fulfilled, (state, action) => {
+        const idx = state.users.findIndex((u) => u.id === action.payload.id);
+        if (idx !== -1) state.users[idx] = { ...state.users[idx], ...action.payload };
+      })
+      .addCase(deleteAdminUser.fulfilled, (state, action) => {
+        state.users = state.users.filter((u) => u.id !== action.payload);
+      })
+      // Reports
       .addCase(fetchAdminReports.fulfilled, (state, action) => {
         state.reports = action.payload;
+      })
+      .addCase(updateAdminReport.fulfilled, (state, action) => {
+        const idx = state.reports.findIndex((r) => r.id === action.payload.id);
+        if (idx !== -1) state.reports[idx] = { ...state.reports[idx], ...action.payload };
       });
   }
 });

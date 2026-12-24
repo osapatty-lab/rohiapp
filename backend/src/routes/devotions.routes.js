@@ -91,9 +91,11 @@ router.get('/history', optionalAuth, async (req, res, next) => {
     const userSelect = req.user
       ? `COALESCE(ud.is_saved, FALSE) AS is_saved, COALESCE(ud.is_completed, FALSE) AS is_completed, ud.notes, ud.completed_at`
       : `FALSE AS is_saved, FALSE AS is_completed, '' AS notes, NULL AS completed_at`;
-    const userJoin = req.user
-      ? `LEFT JOIN user_devotion ud ON ud.devotion_id = d.id AND ud.user_id = ${Number(req.user.id)}`
-      : '';
+    let userJoin = '';
+    if (req.user) {
+      params.push(Number(req.user.id));
+      userJoin = `LEFT JOIN user_devotion ud ON ud.devotion_id = d.id AND ud.user_id = $${params.length}`;
+    }
 
     const { rows } = await query(
       `SELECT d.id, d.date, d.title, d.scripture_reference, d.scripture_text,

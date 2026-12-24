@@ -16,6 +16,8 @@ const devotionsRoutes = require('./routes/devotions.routes');
 const communityRoutes = require('./routes/community.routes');
 const worshipRoutes = require('./routes/worship.routes');
 const adminRoutes = require('./routes/admin.routes');
+const publicRoutes = require('./routes/public.routes');
+const { getMaintenanceState } = require('./config/maintenance');
 
 const app = express();
 
@@ -44,10 +46,31 @@ app.get('/api/health', (_req, res) => {
 });
 app.get('/api/csrf-token', issueCsrfToken);
 
-// Rate limiting & CSRF protection on API routes
-app.use('/api', apiLimiter, csrfProtection);
+// Cached maintenance-mode check (invalidated immediately on admin settings update)
+async function maintenanceGuard(req, res, next) {
+  const bypass =
+    req.path === '/health' ||
+    req.path === '/csrf-token' ||
+    req.path.startsWith('/auth') ||
+    req.path.startsWith('/admin') ||
+    req.path === '/public/branding';
+  if (bypass) return next();
+
+  const state = await getMaintenanceState();
+  if (state.enabled) {
+    return res.status(503).json({
+      error: state.message,
+      maintenance: true
+    });
+  }
+  return next();
+}
+
+// Rate limiting, CSRF protection & maintenance mode guard on API routes
+app.use('/api', apiLimiter, csrfProtection, maintenanceGuard);
 
 // Feature API routes
+app.use('/api/public', publicRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/users', usersRoutes);
 app.use('/api/devotions', devotionsRoutes);

@@ -7,7 +7,12 @@ if (!fs.existsSync(avatarsDir)) {
   fs.mkdirSync(avatarsDir, { recursive: true });
 }
 
-const storage = multer.diskStorage({
+const mediaDir = path.resolve(__dirname, '../../uploads/media');
+if (!fs.existsSync(mediaDir)) {
+  fs.mkdirSync(mediaDir, { recursive: true });
+}
+
+const avatarStorage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, avatarsDir),
   filename: (req, file, cb) => {
     const ext = path.extname(file.originalname || '.png').toLowerCase() || '.png';
@@ -16,19 +21,64 @@ const storage = multer.diskStorage({
   }
 });
 
-const fileFilter = (_req, file, cb) => {
+const imageFileFilter = (_req, file, cb) => {
   const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
   if (allowed.includes(file.mimetype)) {
     cb(null, true);
   } else {
-    cb(new Error('Only JPEG, PNG, WebP, or GIF images are allowed'));
+    const err = new Error('Only JPEG, PNG, WebP, or GIF images are allowed');
+    err.status = 400;
+    cb(err);
   }
 };
 
 const uploadAvatar = multer({
-  storage,
-  fileFilter,
+  storage: avatarStorage,
+  fileFilter: imageFileFilter,
   limits: { fileSize: 5 * 1024 * 1024 }
 });
 
-module.exports = { uploadAvatar };
+const mediaStorage = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, mediaDir),
+  filename: (req, file, cb) => {
+    const rawExt = path.extname(file.originalname || '').toLowerCase();
+    const safeExt = rawExt && /^\.[a-z0-9]{1,8}$/.test(rawExt) ? rawExt : '';
+    const baseName = path
+      .basename(file.originalname || 'media', rawExt)
+      .replace(/[^a-zA-Z0-9_-]/g, '_')
+      .slice(0, 40);
+    const userId = req.user ? req.user.id : 'admin';
+    cb(null, `${baseName}-${userId}-${Date.now()}${safeExt}`);
+  }
+});
+
+const mediaFileFilter = (_req, file, cb) => {
+  const allowed = [
+    'audio/mpeg',
+    'audio/mp3',
+    'audio/wav',
+    'audio/x-wav',
+    'audio/ogg',
+    'video/mp4',
+    'video/webm',
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+    'image/gif'
+  ];
+  if (allowed.includes(file.mimetype)) {
+    cb(null, true);
+  } else {
+    const err = new Error('Only MP3, WAV, OGG audio, MP4/WebM video, or JPEG/PNG/WebP/GIF images are allowed');
+    err.status = 400;
+    cb(err);
+  }
+};
+
+const uploadMedia = multer({
+  storage: mediaStorage,
+  fileFilter: mediaFileFilter,
+  limits: { fileSize: 50 * 1024 * 1024 }
+});
+
+module.exports = { uploadAvatar, uploadMedia };

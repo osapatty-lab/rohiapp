@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Bookmark, CheckCircle2, Share2, Download, Calendar, Flame } from 'lucide-react';
+import { Bookmark, CheckCircle2, Share2, Download, Calendar, Flame, Megaphone, ExternalLink } from 'lucide-react';
+import api from '../services/api';
 import {
   fetchTodayDevotion,
   saveDevotion,
@@ -30,9 +31,14 @@ export default function HomePage() {
   const [notes, setNotes] = useState('');
   const [shareOpen, setShareOpen] = useState(false);
   const [offlineSaved, setOfflineSaved] = useState(false);
+  const [announcements, setAnnouncements] = useState([]);
 
   useEffect(() => {
     dispatch(fetchTodayDevotion());
+    api
+      .get('/public/announcements')
+      .then((res) => setAnnouncements(res.data.announcements || []))
+      .catch(() => {});
   }, [dispatch]);
 
   useEffect(() => {
@@ -100,6 +106,38 @@ export default function HomePage() {
 
   return (
     <div className="space-y-6 animate-fade-in-up">
+      {/* Live Church Announcements */}
+      {announcements.length > 0 && (
+        <section className="space-y-2.5" aria-label="Announcements">
+          {announcements.slice(0, 2).map((a) => (
+            <div
+              key={a.id}
+              className="card flex flex-col gap-3 border-l-4 border-l-primary p-4 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="flex items-start gap-3">
+                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <Megaphone className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div>
+                  <h2 className="text-sm font-bold text-ink dark:text-white">{a.title}</h2>
+                  <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">{a.content}</p>
+                </div>
+              </div>
+              {a.link_url && (
+                <a
+                  href={a.link_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn-secondary shrink-0 py-1.5 text-xs"
+                >
+                  Learn more <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+              )}
+            </div>
+          ))}
+        </section>
+      )}
+
       {/* Top Hero Header with Circular Progress Streak */}
       <div className="card flex flex-col justify-between gap-6 p-6 md:flex-row md:items-center">
         <div className="space-y-2">
