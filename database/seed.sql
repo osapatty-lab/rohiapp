@@ -122,7 +122,7 @@ So before you scroll one more time, take two slow minutes. Breathe in deeply, ex
 
 Prayer: God, thank You for meeting me right in the middle of a noisy week. I hand over the things I cannot control and ask You to guard my mind with steady, unshakable peace today. Amen.',
     'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3',
-    'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
+    'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
     'What is one notification, habit, or thought loop you want to mute this week so you can make room for peace?',
     ARRAY['peace', 'anxiety', 'prayer'],
     (SELECT id FROM users WHERE email = 'admin@faithflow.app'),
@@ -150,7 +150,7 @@ Celebration isn''t reserved for the finish line. Mark the small win of opening t
 
 Prayer: Lord, help me stay faithful in the quiet days when progress feels slow. Teach me to celebrate small obedience and trust that You are working beneath the surface. Amen.',
     'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3',
-    'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4',
+    'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
     'What is one small, realistic habit you are proud of keeping alive right now?',
     ARRAY['growth', 'habits', 'grace'],
     (SELECT id FROM users WHERE email = 'admin@faithflow.app'),
@@ -178,7 +178,7 @@ Don''t wait until you feel completely put together to join a group or lean into 
 
 Prayer: Father, thank You for placing friends and community in my life. Give me the courage to ask for help when I need it and the attentiveness to lift someone else up today. Amen.',
     'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3',
-    'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4',
+    'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
     'Who is one person you can check in on or ask to pray with you this week?',
     ARRAY['community', 'friendship', 'encouragement'],
     (SELECT id FROM users WHERE email = 'admin@faithflow.app'),
@@ -206,7 +206,7 @@ Take a breath today if you are waiting on an answer that hasn''t arrived yet. Wa
 
 Prayer: Jesus, I want to follow Your direction more than my own comfort. Give me wisdom for the decision in front of me and steady trust while I wait for the next step. Amen.',
     'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3',
-    'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4',
+    'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
     'Where in your life right now do you feel the tension between planning ahead and trusting God with the outcome?',
     ARRAY['wisdom', 'purpose', 'trust'],
     (SELECT id FROM users WHERE email = 'admin@faithflow.app'),
@@ -234,7 +234,7 @@ Let today be a clean chapter. Unpack the old regret, thank God for His faithfuln
 
 Prayer: Merciful God, thank You that Your grace does not run out on my tough days. Help me receive Your fresh mercy today and share that same kindness with everyone I meet. Amen.',
     'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-5.mp3',
-    'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4',
+    'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
     'What is one thing from yesterday you are ready to release so you can receive a fresh start?',
     ARRAY['mercy', 'grace', 'renewal'],
     (SELECT id FROM users WHERE email = 'admin@faithflow.app'),
