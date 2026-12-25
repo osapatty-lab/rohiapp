@@ -61,8 +61,10 @@ docker compose up -d --build
 - `npm run build` — compiles optimized production Webpack bundle with `manifest.json`, `sw.js`, `runtimeChunk: 'single'`, and vendor splitting.
 
 ## Live Production URLs (Free Tier — $0/month)
-- **User App (PWA):** `https://rohiapp-devotional.netlify.app` (Netlify site `27fbb5d9-5b5c-4988-88f2-94887a60f372`)
-- **Admin Panel:** `https://rohiapp-devotional.netlify.app/admin`
+- **User App (PWA, no badge):** `https://rohiapp.pages.dev` (Cloudflare Pages project `rohiapp`)
+- **Admin Panel:** `https://rohiapp.pages.dev/admin`
+- **Previous Netlify mirror:** `https://rohiapp-devotional.netlify.app` (Netlify site `27fbb5d9-5b5c-4988-88f2-94887a60f372`)
+- **Backend API & Socket.io:** `https://rohiapp-api.onrender.com` (Render blueprint `render.yaml`)
 - **Backend API & Socket.io:** `https://rohiapp-api.onrender.com` (Render blueprint `render.yaml`)
 - **PostgreSQL Database:** Supabase project `rohiapp` (`ntsnobqwqwaqjxwreyge`, `eu-west-1` — use **Session pooler** IPv4 URL in Render `DATABASE_URL`)
 - **Netlify Build Note:** `frontend/webpack.config.js` sets `optimization: { minimize: false }` because Webpack 5.114.1's default minimizer silently broke entry execution in production.

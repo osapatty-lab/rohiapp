@@ -48,7 +48,9 @@ module.exports = (_env, argv) => {
         patterns: [
           { from: 'public/sw.js', to: 'sw.js' },
           { from: 'public/rohi-logo.png', to: 'rohi-logo.png' },
-          { from: 'public/manifest.json', to: 'manifest.json' }
+          { from: 'public/manifest.json', to: 'manifest.json' },
+          { from: 'public/_redirects', to: '_redirects' },
+          { from: 'public/_headers', to: '_headers' }
         ]
       }),
       new webpack.DefinePlugin({

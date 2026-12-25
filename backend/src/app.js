@@ -26,9 +26,24 @@ app.use(
     crossOriginResourcePolicy: { policy: 'cross-origin' }
   })
 );
+const allowedOrigins = String(env.clientUrl || '')
+  .split(',')
+  .map((o) => o.trim().replace(/\/$/, ''))
+  .filter(Boolean);
+
 app.use(
   cors({
-    origin: env.clientUrl,
+    origin: (origin, callback) => {
+      if (
+        !origin ||
+        allowedOrigins.includes(origin) ||
+        origin === 'https://rohiapp.pages.dev' ||
+        origin.endsWith('.rohiapp.pages.dev')
+      ) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
     credentials: true
   })
 );
