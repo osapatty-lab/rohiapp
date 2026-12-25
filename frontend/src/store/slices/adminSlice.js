@@ -345,6 +345,53 @@ export const updateAdminReport = createAsyncThunk('admin/updateReport', async ({
   }
 });
 
+// Church Calendar Events
+export const fetchAdminEvents = createAsyncThunk('admin/events', async (_, { rejectWithValue }) => {
+  try {
+    const res = await api.get('/admin/events/list');
+    return res.data.events;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to load events'));
+  }
+});
+
+export const createChurchEvent = createAsyncThunk('admin/createEvent', async (payload, { rejectWithValue }) => {
+  try {
+    const res = await api.post('/admin/events/create', payload);
+    return res.data.event;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to create event'));
+  }
+});
+
+export const updateChurchEvent = createAsyncThunk('admin/updateEvent', async ({ id, data }, { rejectWithValue }) => {
+  try {
+    const res = await api.put(`/admin/events/update/${id}`, data);
+    return res.data.event;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to update event'));
+  }
+});
+
+export const deleteChurchEvent = createAsyncThunk('admin/deleteEvent', async (id, { rejectWithValue }) => {
+  try {
+    await api.delete(`/admin/events/delete/${id}`);
+    return id;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to delete event'));
+  }
+});
+
+// Donations / Offerings (Paystack)
+export const fetchAdminDonations = createAsyncThunk('admin/donations', async (_, { rejectWithValue }) => {
+  try {
+    const res = await api.get('/admin/donations');
+    return res.data;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to load donations'));
+  }
+});
+
 const adminSlice = createSlice({
   name: 'admin',
   initialState: {
@@ -358,6 +405,9 @@ const adminSlice = createSlice({
     podcastEpisodes: [],
     socialLinks: [],
     worshipSongs: [],
+    churchEvents: [],
+    donations: [],
+    donationsSummary: null,
     users: [],
     reports: [],
     loading: false
@@ -495,6 +545,25 @@ const adminSlice = createSlice({
       .addCase(updateAdminReport.fulfilled, (state, action) => {
         const idx = state.reports.findIndex((r) => r.id === action.payload.id);
         if (idx !== -1) state.reports[idx] = { ...state.reports[idx], ...action.payload };
+      })
+      // Church Events
+      .addCase(fetchAdminEvents.fulfilled, (state, action) => {
+        state.churchEvents = action.payload;
+      })
+      .addCase(createChurchEvent.fulfilled, (state, action) => {
+        state.churchEvents.unshift(action.payload);
+      })
+      .addCase(updateChurchEvent.fulfilled, (state, action) => {
+        const idx = state.churchEvents.findIndex((e) => e.id === action.payload.id);
+        if (idx !== -1) state.churchEvents[idx] = action.payload;
+      })
+      .addCase(deleteChurchEvent.fulfilled, (state, action) => {
+        state.churchEvents = state.churchEvents.filter((e) => e.id !== action.payload);
+      })
+      // Donations
+      .addCase(fetchAdminDonations.fulfilled, (state, action) => {
+        state.donations = action.payload.donations || [];
+        state.donationsSummary = action.payload.summary || null;
       });
   }
 });

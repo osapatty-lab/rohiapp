@@ -15,5 +15,9 @@ module.exports = {
   googleClientId: process.env.GOOGLE_CLIENT_ID || '',
   facebookAppId: process.env.FACEBOOK_APP_ID || '',
   redisUrl: process.env.REDIS_URL || '',
-  emailFrom: process.env.EMAIL_FROM || 'noreply@faithflow.app'
+  emailFrom: process.env.EMAIL_FROM || 'noreply@faithflow.app',
+  supabaseUrl: (process.env.SUPABASE_URL || '').replace(/\/$/, ''),
+  supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
+  supabaseStorageBucket: process.env.SUPABASE_STORAGE_BUCKET || 'rohiapp-media',
+  paystackSecretKey: process.env.PAYSTACK_SECRET_KEY || ''
 };

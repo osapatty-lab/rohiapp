@@ -98,4 +98,39 @@ router.get('/branding', async (_req, res, next) => {
   }
 });
 
+// GET /api/public/church-info
+router.get('/church-info', async (_req, res, next) => {
+  try {
+    const [infoRes, linksRes] = await Promise.all([
+      query(`SELECT value FROM system_settings WHERE key = 'church_info'`),
+      query(
+        `SELECT id, platform_name, url, icon_class, display_order
+         FROM social_links
+         WHERE is_active = TRUE
+         ORDER BY display_order ASC, id ASC`
+      )
+    ]);
+
+    return res.json({
+      church: infoRes.rows[0]?.value || {
+        name: 'Rohi Fellowship Church',
+        tagline: 'Raising a Spirit-led generation rooted in Scripture',
+        about: 'We are a vibrant, welcoming community passionate about daily devotion, authentic worship, and serving our city with the love of Christ.',
+        address: '14 Independence Avenue, Osu, Accra, Ghana',
+        latitude: 5.56,
+        longitude: -0.1816,
+        map_query: 'Osu, Accra, Ghana',
+        phone: '+233 30 200 1234',
+        whatsapp: '+233502001234',
+        email: 'hello@rohiapp.church',
+        service_times: 'Sundays 8:00 AM & 10:30 AM • Wednesdays 6:30 PM (Bible Study)',
+        website: 'https://rohiapp.pages.dev'
+      },
+      socialLinks: linksRes.rows
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 module.exports = router;

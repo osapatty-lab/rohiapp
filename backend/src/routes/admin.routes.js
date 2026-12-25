@@ -16,6 +16,8 @@ const { handleValidation } = require('../middleware/validate');
 const { uploadMedia } = require('../middleware/upload');
 const { logAdminAction } = require('../services/auditService');
 const { sendPasswordResetEmail } = require('../services/emailService');
+const { uploadFileToStorage, isSupabaseStorageConfigured } = require('../services/storageService');
+const env = require('../config/env');
 
 const router = express.Router();
 
@@ -93,15 +95,17 @@ router.post(
     if (!req.file) {
       return res.status(400).json({ error: 'No media file provided' });
     }
-    const url = `/uploads/media/${req.file.filename}`;
-    const fullUrl = `${req.protocol}://${req.get('host')}${url}`;
+    const uploaded = await uploadFileToStorage(req.file, 'media', req);
     await logAdminAction(req, 'upload_media', 'media', req.file.filename, {
       mimetype: req.file.mimetype,
-      size: req.file.size
+      size: req.file.size,
+      storage: uploaded.storage
     });
     return res.status(201).json({
-      url,
-      fullUrl,
+      url: uploaded.url,
+      fullUrl: uploaded.fullUrl,
+      storage: uploaded.storage,
+      warning: uploaded.warning,
       filename: req.file.filename,
       mimetype: req.file.mimetype,
       size: req.file.size
@@ -150,6 +154,14 @@ router.get('/analytics', async (_req, res, next) => {
       `SELECT value FROM system_settings WHERE key = 'currency'`
     ).catch(() => ({ rows: [] }));
 
+    const givingRes = await query(
+      `SELECT
+         COALESCE(SUM(amount), 0)::numeric(12,2) AS total_amount,
+         COALESCE(SUM(amount) FILTER (WHERE paid_at >= date_trunc('month', NOW())), 0)::numeric(12,2) AS monthly_amount
+       FROM donations
+       WHERE status = 'success'`
+    ).catch(() => ({ rows: [{ total_amount: 0, monthly_amount: 0 }] }));
+
     const m = metricsRes.rows[0] || {};
     const currency = currencyRes.rows[0]?.value || {
       code: 'GHS',
@@ -157,8 +169,8 @@ router.get('/analytics', async (_req, res, next) => {
       locale: 'en-GH',
       label: 'Ghanaian Cedi'
     };
-    const totalAmount = 0;
-    const monthlyAmount = 0;
+    const totalAmount = Number(givingRes.rows[0]?.total_amount || 0);
+    const monthlyAmount = Number(givingRes.rows[0]?.monthly_amount || 0);
     const formattedTotal = `${currency.symbol || '₵'}${totalAmount.toFixed(2)}`;
 
     const totalUsers = m.total_users || 1;
@@ -1119,14 +1131,33 @@ router.delete('/users/delete/:id', requireAdminRole(), async (req, res, next) =>
 // ============================================================
 // SYSTEM SETTINGS, STATUS, BACKUPS & AUDIT LOGS
 // ============================================================
+function sanitizeSettings(rows) {
+  const settings = {};
+  for (const row of rows) {
+    if (row.key === 'paystack' && row.value && typeof row.value === 'object') {
+      const storedSecret = row.value.secret_key || '';
+      const hasSecret = Boolean(storedSecret || env.paystackSecretKey);
+      settings.paystack = {
+        ...row.value,
+        secret_key: '',
+        has_secret_key: hasSecret,
+        secret_key_masked: storedSecret
+          ? `${storedSecret.slice(0, 7)}••••${storedSecret.slice(-4)}`
+          : env.paystackSecretKey
+            ? 'Configured via Render ENV'
+            : ''
+      };
+    } else {
+      settings[row.key] = row.value;
+    }
+  }
+  return settings;
+}
+
 router.get('/settings', async (_req, res, next) => {
   try {
     const { rows } = await query('SELECT key, value, updated_at FROM system_settings ORDER BY key ASC');
-    const settings = {};
-    for (const row of rows) {
-      settings[row.key] = row.value;
-    }
-    return res.json({ settings });
+    return res.json({ settings: sanitizeSettings(rows) });
   } catch (err) {
     return next(err);
   }
@@ -1135,17 +1166,47 @@ router.get('/settings', async (_req, res, next) => {
 router.put('/settings/update', requireAdminRole(), async (req, res, next) => {
   try {
     const payload = req.body.settings || req.body;
-    const allowedKeys = ['branding', 'notifications', 'maintenance', 'backup', 'security', 'currency'];
+    const allowedKeys = [
+      'branding',
+      'notifications',
+      'maintenance',
+      'backup',
+      'security',
+      'currency',
+      'church_info',
+      'paystack'
+    ];
     const updatedKeys = [];
 
     for (const key of allowedKeys) {
       if (payload[key] && typeof payload[key] === 'object') {
+        let valueToStore = { ...payload[key] };
+        if (key === 'paystack') {
+          delete valueToStore.has_secret_key;
+          delete valueToStore.secret_key_masked;
+          // Preserve existing stored secret_key if left blank
+          if (!valueToStore.secret_key || !String(valueToStore.secret_key).trim()) {
+            const existingRes = await query(`SELECT value FROM system_settings WHERE key = 'paystack'`);
+            valueToStore.secret_key = existingRes.rows[0]?.value?.secret_key || '';
+          } else {
+            valueToStore.secret_key = String(valueToStore.secret_key).trim();
+          }
+          if (typeof valueToStore.categories === 'string') {
+            valueToStore.categories = valueToStore.categories.split(',').map((c) => c.trim()).filter(Boolean);
+          }
+          if (typeof valueToStore.preset_amounts === 'string') {
+            valueToStore.preset_amounts = valueToStore.preset_amounts
+              .split(',')
+              .map((n) => Number(n.trim()))
+              .filter((n) => n > 0);
+          }
+        }
         await query(
           `INSERT INTO system_settings (key, value, updated_by, updated_at)
            VALUES ($1, $2, $3, NOW())
            ON CONFLICT (key)
            DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = NOW()`,
-          [key, JSON.stringify(payload[key]), req.user.id]
+          [key, JSON.stringify(valueToStore), req.user.id]
         );
         updatedKeys.push(key);
       }
@@ -1154,9 +1215,7 @@ router.put('/settings/update', requireAdminRole(), async (req, res, next) => {
     clearMaintenanceCache();
     await logAdminAction(req, 'update_settings', 'system_settings', updatedKeys.join(','), { keys: updatedKeys });
     const { rows } = await query('SELECT key, value, updated_at FROM system_settings ORDER BY key ASC');
-    const settings = {};
-    for (const row of rows) settings[row.key] = row.value;
-    return res.json({ settings });
+    return res.json({ settings: sanitizeSettings(rows) });
   } catch (err) {
     return next(err);
   }
@@ -1201,6 +1260,7 @@ router.get('/system-status', async (_req, res, next) => {
           heapTotalMB: Math.round(mem.heapTotal / (1024 * 1024))
         },
         maintenanceMode: Boolean(maintenanceRes.rows[0]?.value?.enabled),
+        storageProvider: isSupabaseStorageConfigured() ? 'supabase' : 'local',
         backups: backupsRes.rows,
         recentAuditLogs: auditRes.rows,
         timestamp: new Date().toISOString()
@@ -1312,5 +1372,149 @@ router.put(
     }
   }
 );
+
+// ============================================================
+// CHURCH CALENDAR EVENTS (Admin CRUD)
+// ============================================================
+router.get('/events/list', async (_req, res, next) => {
+  try {
+    const { rows } = await query(
+      `SELECT e.*,
+              (SELECT COUNT(*)::int FROM church_event_reminders r WHERE r.event_id = e.id) AS reminder_count
+       FROM church_events e
+       ORDER BY e.event_date DESC, e.start_time ASC`
+    );
+    return res.json({ events: rows });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post(
+  '/events/create',
+  requireAdminRole('content_manager'),
+  [
+    body('title').trim().isLength({ min: 2, max: 200 }),
+    body('event_date').notEmpty()
+  ],
+  handleValidation,
+  async (req, res, next) => {
+    try {
+      const {
+        title,
+        description = '',
+        category = 'service',
+        location = '',
+        event_date,
+        start_time = '09:00',
+        end_time = '',
+        is_featured = false,
+        is_published = true
+      } = req.body;
+      const { rows } = await query(
+        `INSERT INTO church_events (title, description, category, location, event_date, start_time, end_time, is_featured, is_published, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         RETURNING *`,
+        [
+          title.trim(),
+          String(description).trim(),
+          category,
+          String(location).trim().slice(0, 200),
+          event_date,
+          String(start_time || '09:00').slice(0, 20),
+          String(end_time || '').slice(0, 20),
+          Boolean(is_featured),
+          Boolean(is_published),
+          req.user.id
+        ]
+      );
+      await logAdminAction(req, 'create_event', 'church_event', rows[0].id, { title: rows[0].title });
+      return res.status(201).json({ event: rows[0] });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
+router.put('/events/update/:id', requireAdminRole('content_manager'), async (req, res, next) => {
+  try {
+    const existingRes = await query('SELECT * FROM church_events WHERE id = $1', [req.params.id]);
+    const existing = existingRes.rows[0];
+    if (!existing) return res.status(404).json({ error: 'Event not found' });
+
+    const { rows } = await query(
+      `UPDATE church_events
+       SET title = $1, description = $2, category = $3, location = $4,
+           event_date = $5, start_time = $6, end_time = $7,
+           is_featured = $8, is_published = $9, updated_at = NOW()
+       WHERE id = $10
+       RETURNING *`,
+      [
+        req.body.title !== undefined ? String(req.body.title).trim() : existing.title,
+        req.body.description !== undefined ? String(req.body.description).trim() : existing.description,
+        req.body.category ?? existing.category,
+        req.body.location !== undefined ? String(req.body.location).trim() : existing.location,
+        req.body.event_date ?? existing.event_date,
+        req.body.start_time !== undefined ? String(req.body.start_time) : existing.start_time,
+        req.body.end_time !== undefined ? String(req.body.end_time) : existing.end_time,
+        req.body.is_featured !== undefined ? Boolean(req.body.is_featured) : existing.is_featured,
+        req.body.is_published !== undefined ? Boolean(req.body.is_published) : existing.is_published,
+        req.params.id
+      ]
+    );
+    await logAdminAction(req, 'update_event', 'church_event', rows[0].id, { title: rows[0].title });
+    return res.json({ event: rows[0] });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.delete('/events/delete/:id', requireAdminRole('content_manager'), async (req, res, next) => {
+  try {
+    const { rowCount } = await query('DELETE FROM church_events WHERE id = $1', [req.params.id]);
+    if (!rowCount) return res.status(404).json({ error: 'Event not found' });
+    await logAdminAction(req, 'delete_event', 'church_event', req.params.id, {});
+    return res.json({ deleted: true });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// ============================================================
+// DONATIONS / OFFERINGS (Paystack)
+// ============================================================
+router.get('/donations', async (_req, res, next) => {
+  try {
+    const [listRes, totalsRes, currencyRes] = await Promise.all([
+      query(
+        `SELECT id, user_id, donor_name, donor_email, amount, currency, category, note, reference, status, channel, paid_at, created_at
+         FROM donations
+         ORDER BY created_at DESC
+         LIMIT 200`
+      ),
+      query(
+        `SELECT
+           COALESCE(SUM(amount) FILTER (WHERE status = 'success'), 0)::numeric(12,2) AS total_amount,
+           COALESCE(SUM(amount) FILTER (WHERE status = 'success' AND paid_at >= date_trunc('month', NOW())), 0)::numeric(12,2) AS monthly_amount,
+           COUNT(*) FILTER (WHERE status = 'success')::int AS successful_count
+         FROM donations`
+      ),
+      query(`SELECT value FROM system_settings WHERE key = 'currency'`).catch(() => ({ rows: [] }))
+    ]);
+
+    const t = totalsRes.rows[0] || {};
+    return res.json({
+      donations: listRes.rows,
+      summary: {
+        totalAmount: Number(t.total_amount || 0),
+        monthlyAmount: Number(t.monthly_amount || 0),
+        successfulCount: Number(t.successful_count || 0),
+        currency: currencyRes.rows[0]?.value || { code: 'GHS', symbol: '₵', locale: 'en-GH', label: 'Ghanaian Cedi' }
+      }
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
 
 module.exports = router;

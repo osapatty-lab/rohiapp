@@ -2,7 +2,6 @@ import React from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import {
-  Flame,
   Sun,
   Moon,
   Contrast,
@@ -17,9 +16,13 @@ import { ADMIN_ROLES } from '../common/ProtectedRoute';
 
 const navLinks = [
   { to: '/', label: 'Today' },
-  { to: '/history', label: 'Library' },
+  { to: '/bible', label: 'Bible' },
+  { to: '/notes', label: 'Notes' },
+  { to: '/events', label: 'Events' },
+  { to: '/worship', label: 'Worship' },
   { to: '/community', label: 'Community' },
-  { to: '/worship', label: 'Worship' }
+  { to: '/give', label: 'Give' },
+  { to: '/about', label: 'About' }
 ];
 
 export default function Navbar() {
@@ -34,33 +37,33 @@ export default function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#E2EBE4] bg-surface/90 backdrop-blur-md dark:border-darkborder dark:bg-darkbg/90">
+    <header className="sticky top-0 z-40 w-full border-b border-[#E2EBE4] bg-surface/95 backdrop-blur-md dark:border-darkborder dark:bg-darkbg/95">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-3 focus:py-2 focus:text-white"
       >
         Skip to main content
       </a>
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
-        <Link to="/" className="flex items-center gap-2.5 font-extrabold tracking-tight">
+      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-3 sm:h-16 sm:px-4">
+        <Link to="/" className="flex shrink-0 items-center gap-2 font-extrabold tracking-tight">
           <img
             src="/rohi-logo.png"
             alt="RohiApp logo"
-            className="h-9 w-9 rounded-full bg-white object-cover ring-1 ring-primary/20"
+            className="h-8 w-8 rounded-full bg-white object-cover ring-1 ring-primary/20 sm:h-9 sm:w-9"
           />
-          <span className="text-xl text-ink dark:text-white">
+          <span className="text-lg text-ink dark:text-white sm:text-xl">
             Rohi<span className="text-primary">App</span>
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-1 md:flex" aria-label="Primary navigation">
+        <nav className="hidden min-w-0 items-center gap-0.5 md:flex lg:gap-1" aria-label="Primary navigation">
           {navLinks.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               end={item.to === '/'}
               className={({ isActive }) =>
-                `rounded-xl px-3.5 py-2 text-sm font-semibold transition ${
+                `whitespace-nowrap rounded-xl px-2 py-1.5 text-xs font-semibold transition lg:px-2.5 lg:py-2 lg:text-sm ${
                   isActive
                     ? 'bg-primary/10 text-primary dark:bg-primary/20'
                     : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
@@ -74,31 +77,31 @@ export default function Navbar() {
             <NavLink
               to="/admin"
               className={({ isActive }) =>
-                `inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition ${
+                `inline-flex whitespace-nowrap items-center gap-1 rounded-xl px-2 py-1.5 text-xs font-semibold transition lg:px-2.5 lg:py-2 lg:text-sm ${
                   isActive
                     ? 'bg-accent/10 text-accent'
                     : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
                 }`
               }
             >
-              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
               Admin
             </NavLink>
           )}
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
           {isOffline && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">
-              <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
-              Offline
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-1 text-[11px] font-semibold text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">
+              <WifiOff className="h-3 w-3" aria-hidden="true" />
+              <span className="hidden sm:inline">Offline</span>
             </span>
           )}
 
           <button
             type="button"
             onClick={() => dispatch(toggleHighContrast())}
-            className={`rounded-xl p-2 transition ${
+            className={`hidden rounded-xl p-2 transition sm:inline-flex ${
               highContrast
                 ? 'bg-primary text-white'
                 : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
@@ -119,22 +122,22 @@ export default function Navbar() {
           </button>
 
           {user ? (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <Link
                 to="/profile"
-                className="flex items-center gap-2 rounded-xl border border-slate-200 px-2.5 py-1.5 text-sm font-semibold text-ink transition hover:border-primary dark:border-slate-700 dark:text-slate-100"
+                className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-2 py-1.5 text-xs font-semibold text-ink transition hover:border-primary dark:border-slate-700 dark:text-slate-100 sm:text-sm"
                 aria-label="Profile settings"
               >
                 {user.profile_picture ? (
                   <img
                     src={user.profile_picture}
                     alt={user.username}
-                    className="h-6 w-6 rounded-full object-cover"
+                    className="h-5 w-5 rounded-full object-cover sm:h-6 sm:w-6"
                   />
                 ) : (
                   <UserIcon className="h-4 w-4 text-primary" />
                 )}
-                <span className="hidden lg:inline">{user.username}</span>
+                <span className="hidden max-w-[90px] truncate xl:inline">{user.username}</span>
               </Link>
               <button
                 type="button"
@@ -147,7 +150,7 @@ export default function Navbar() {
               </button>
             </div>
           ) : (
-            <Link to="/login" className="btn-primary py-2 text-xs md:text-sm">
+            <Link to="/login" className="btn-primary whitespace-nowrap px-3 py-1.5 text-xs sm:px-4 sm:py-2 sm:text-sm">
               Sign in
             </Link>
           )}

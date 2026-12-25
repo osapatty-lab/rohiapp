@@ -1,0 +1,150 @@
+const { describe, it, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const app = require('../src/app');
+const { pool } = require('../src/config/db');
+
+let server;
+let baseUrl;
+let userToken;
+let adminToken;
+let createdNoteId;
+let createdEventId;
+
+async function reqJson(method, path, body = null, token = null) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(`${baseUrl}${path}`, {
+    method,
+    headers,
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const data = await res.json().catch(() => ({}));
+  return { status: res.status, data };
+}
+
+describe('Phase 5 — Church Suite (Bible, Notes, Events, Church Info, Paystack Giving)', () => {
+  before(async () => {
+    await new Promise((resolve) => {
+      server = http.createServer(app);
+      server.listen(0, '127.0.0.1', () => {
+        baseUrl = `http://127.0.0.1:${server.address().port}`;
+        resolve();
+      });
+    });
+
+    const userLogin = await reqJson('POST', '/api/auth/login', {
+      email: 'maya@faithflow.app',
+      password: 'Faith123!'
+    });
+    assert.equal(userLogin.status, 200);
+    userToken = userLogin.data.token;
+
+    const adminLogin = await reqJson('POST', '/api/auth/login', {
+      email: 'admin@faithflow.app',
+      password: 'Admin123!'
+    });
+    assert.equal(adminLogin.status, 200);
+    adminToken = adminLogin.data.token;
+  });
+
+  after(async () => {
+    if (createdNoteId) await reqJson('DELETE', `/api/notes/${createdNoteId}`, null, userToken);
+    if (createdEventId) await reqJson('DELETE', `/api/admin/events/delete/${createdEventId}`, null, adminToken);
+    if (server) await new Promise((resolve) => server.close(resolve));
+    await pool.end();
+  });
+
+  it('lists Bible translations including KJV, WEB, NIV, NKJV', async () => {
+    const res = await reqJson('GET', '/api/bible/translations');
+    assert.equal(res.status, 200);
+    const codes = res.data.translations.map((t) => t.code);
+    assert.ok(codes.includes('kjv'));
+    assert.ok(codes.includes('web'));
+    assert.ok(codes.includes('niv'));
+    assert.ok(codes.includes('nkjv'));
+  });
+
+  it('runs Sermon Notes CRUD scoped to authenticated user', async () => {
+    const unauth = await reqJson('GET', '/api/notes');
+    assert.equal(unauth.status, 401);
+
+    const created = await reqJson(
+      'POST',
+      '/api/notes',
+      {
+        title: 'Test Sermon Note',
+        preacher: 'Pastor Test',
+        scripture_ref: 'John 3:16',
+        content: 'Grace and truth.',
+        tags: ['grace', 'love'],
+        is_pinned: true
+      },
+      userToken
+    );
+    assert.equal(created.status, 201);
+    createdNoteId = created.data.note.id;
+
+    const list = await reqJson('GET', '/api/notes?q=Test%20Sermon', null, userToken);
+    assert.equal(list.status, 200);
+    assert.ok(list.data.notes.some((n) => n.id === createdNoteId));
+
+    const updated = await reqJson(
+      'PUT',
+      `/api/notes/${createdNoteId}`,
+      { content: 'Updated sermon takeaway.' },
+      userToken
+    );
+    assert.equal(updated.status, 200);
+    assert.equal(updated.data.note.content, 'Updated sermon takeaway.');
+  });
+
+  it('runs Admin Church Event CRUD and user reminder toggle', async () => {
+    const created = await reqJson(
+      'POST',
+      '/api/admin/events/create',
+      {
+        title: 'E2E Prayer Gathering',
+        description: 'Automated test event',
+        category: 'prayer',
+        location: 'Main Hall',
+        event_date: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
+        start_time: '18:00',
+        end_time: '19:30',
+        is_published: true
+      },
+      adminToken
+    );
+    assert.equal(created.status, 201);
+    createdEventId = created.data.event.id;
+
+    const remOn = await reqJson('POST', `/api/events/${createdEventId}/reminder`, { remind_before_minutes: 30 }, userToken);
+    assert.equal(remOn.status, 201);
+    assert.equal(remOn.data.has_reminder, true);
+
+    const eventsRes = await reqJson('GET', '/api/events', null, userToken);
+    assert.equal(eventsRes.status, 200);
+    const ev = eventsRes.data.events.find((e) => e.id === createdEventId);
+    assert.ok(ev);
+    assert.equal(ev.has_reminder, true);
+
+    const remOff = await reqJson('DELETE', `/api/events/${createdEventId}/reminder`, null, userToken);
+    assert.equal(remOff.status, 200);
+  });
+
+  it('exposes church info and masks Paystack secret key safely', async () => {
+    const info = await reqJson('GET', '/api/public/church-info');
+    assert.equal(info.status, 200);
+    assert.ok(info.data.church?.name);
+    assert.ok(Array.isArray(info.data.socialLinks));
+
+    const givingCfg = await reqJson('GET', '/api/giving/config');
+    assert.equal(givingCfg.status, 200);
+    assert.equal(givingCfg.data.secret_key, undefined);
+    assert.equal(givingCfg.data.currency?.code, 'GHS');
+
+    const adminSettings = await reqJson('GET', '/api/admin/settings', null, adminToken);
+    assert.equal(adminSettings.status, 200);
+    assert.equal(adminSettings.data.settings.paystack?.secret_key, '');
+  });
+});

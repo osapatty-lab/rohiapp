@@ -17,6 +17,10 @@ const communityRoutes = require('./routes/community.routes');
 const worshipRoutes = require('./routes/worship.routes');
 const adminRoutes = require('./routes/admin.routes');
 const publicRoutes = require('./routes/public.routes');
+const bibleRoutes = require('./routes/bible.routes');
+const notesRoutes = require('./routes/notes.routes');
+const eventsRoutes = require('./routes/events.routes');
+const givingRoutes = require('./routes/giving.routes');
 const { getMaintenanceState } = require('./config/maintenance');
 
 const app = express();
@@ -92,6 +96,10 @@ app.use('/api/devotions', devotionsRoutes);
 app.use('/api/community', communityRoutes);
 app.use('/api/worship', worshipRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/bible', bibleRoutes);
+app.use('/api/notes', notesRoutes);
+app.use('/api/events', eventsRoutes);
+app.use('/api/giving', givingRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

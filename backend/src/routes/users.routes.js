@@ -4,6 +4,7 @@ const { query } = require('../config/db');
 const { authenticate } = require('../middleware/auth');
 const { uploadAvatar } = require('../middleware/upload');
 const { handleValidation } = require('../middleware/validate');
+const { uploadFileToStorage } = require('../services/storageService');
 
 const router = express.Router();
 
@@ -69,7 +70,8 @@ router.post('/avatar', authenticate, uploadAvatar.single('avatar'), async (req, 
     if (!req.file) {
       return res.status(400).json({ error: 'Image file is required' });
     }
-    const avatarUrl = `/uploads/avatars/${req.file.filename}`;
+    const uploaded = await uploadFileToStorage(req.file, 'avatars', req);
+    const avatarUrl = uploaded.url;
     const { rows } = await query(
       `UPDATE users SET profile_picture = $1 WHERE id = $2
        RETURNING id, email, username, profile_picture, bio, is_verified, role,

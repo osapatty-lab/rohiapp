@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { Bookmark, CheckCircle2, Share2, Download, Calendar, Flame, Megaphone, ExternalLink } from 'lucide-react';
+import { Bookmark, CheckCircle2, Share2, Download, Calendar, Flame, Megaphone, ExternalLink, CalendarDays, MapPin, HeartHandshake } from 'lucide-react';
 import api from '../services/api';
 import {
   fetchTodayDevotion,
@@ -23,6 +23,7 @@ import MediaPlayer from '../components/devotion/MediaPlayer';
 import PrayerRequests from '../components/devotion/PrayerRequests';
 import ShareModal from '../components/devotion/ShareModal';
 import CommentThread from '../components/community/CommentThread';
+import WeatherWidget from '../components/home/WeatherWidget';
 
 export default function HomePage() {
   const dispatch = useDispatch();
@@ -33,12 +34,17 @@ export default function HomePage() {
   const [shareOpen, setShareOpen] = useState(false);
   const [offlineSaved, setOfflineSaved] = useState(false);
   const [announcements, setAnnouncements] = useState([]);
+  const [upcomingEvents, setUpcomingEvents] = useState([]);
 
   useEffect(() => {
     dispatch(fetchTodayDevotion());
     api
       .get('/public/announcements')
       .then((res) => setAnnouncements(Array.isArray(res.data?.announcements) ? res.data.announcements : []))
+      .catch(() => {});
+    api
+      .get('/events')
+      .then((res) => setUpcomingEvents(Array.isArray(res.data?.events) ? res.data.events.slice(0, 2) : []))
       .catch(() => {});
   }, [dispatch]);
 
@@ -146,6 +152,9 @@ export default function HomePage() {
           ))}
         </section>
       )}
+
+      {/* Weather & Local Tips */}
+      <WeatherWidget />
 
       {/* Top Hero Header with Circular Progress Streak */}
       <div className="card flex flex-col justify-between gap-6 p-6 md:flex-row md:items-center">
@@ -284,6 +293,53 @@ export default function HomePage() {
         devotionId={today.id}
         prompt={today.discussion_prompt}
       />
+
+      {/* Quick Upcoming Events & About Church strip */}
+      <section className="grid gap-4 md:grid-cols-2">
+        <div className="card p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-sm font-extrabold text-ink dark:text-white">
+              <CalendarDays className="h-4 w-4 text-primary" /> Upcoming Events
+            </h2>
+            <Link to="/events" className="text-xs font-bold text-primary hover:underline">
+              See all
+            </Link>
+          </div>
+          {upcomingEvents.length === 0 ? (
+            <p className="text-xs text-slate-500">Check the church calendar for upcoming services.</p>
+          ) : (
+            <ul className="space-y-2">
+              {upcomingEvents.map((ev) => (
+                <li key={ev.id} className="rounded-xl bg-surface p-3 text-xs dark:bg-darkbg">
+                  <p className="font-bold text-ink dark:text-white">{ev.title}</p>
+                  <p className="mt-0.5 text-slate-500">
+                    {new Date(ev.event_date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · {ev.start_time}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="card flex flex-col justify-between p-5 space-y-3">
+          <div className="space-y-1.5">
+            <h2 className="flex items-center gap-2 text-sm font-extrabold text-ink dark:text-white">
+              <MapPin className="h-4 w-4 text-primary" /> Visit &amp; Support Our Church
+            </h2>
+            <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+              Find our location on the map, service times, phone &amp; WhatsApp contacts, or give your offering securely via Paystack.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link to="/about" className="btn-secondary py-2 text-xs">
+              <MapPin className="h-3.5 w-3.5 text-primary" /> Directions &amp; Contact
+            </Link>
+            <Link to="/give" className="btn-primary py-2 text-xs">
+              <HeartHandshake className="h-3.5 w-3.5" /> Give Offering
+            </Link>
+          </div>
+        </div>
+      </section>
 
       <ShareModal isOpen={shareOpen} onClose={() => setShareOpen(false)} devotion={today} />
     </div>

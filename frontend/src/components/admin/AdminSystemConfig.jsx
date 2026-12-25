@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useDispatch } from 'react-redux';
-import { Save, Database, Shield, Palette, Bell, Wrench, Coins } from 'lucide-react';
+import { Save, Database, Shield, Palette, Bell, Wrench, Coins, Church, CreditCard } from 'lucide-react';
 import { updateAdminSettings, createSystemBackup, fetchSystemStatus } from '../../store/slices/adminSlice';
 import { addToast } from '../../store/slices/uiSlice';
 
@@ -10,7 +10,30 @@ const DEFAULT_SETTINGS = {
   maintenance: { enabled: false, message: 'RohiApp is undergoing scheduled maintenance.' },
   backup: { schedule: 'daily', retention_days: 30, time_utc: '02:00', auto_enabled: true },
   security: { session_timeout_minutes: 60, require_2fa_for_admins: false, max_login_attempts: 5, ip_allowlist: [] },
-  currency: { code: 'GHS', symbol: '₵', locale: 'en-GH', label: 'Ghanaian Cedi' }
+  currency: { code: 'GHS', symbol: '₵', locale: 'en-GH', label: 'Ghanaian Cedi' },
+  church_info: {
+    name: 'Rohi Fellowship Church',
+    tagline: 'Raising a Spirit-led generation rooted in Scripture',
+    about: 'We are a vibrant, welcoming community passionate about daily devotion, authentic worship, and serving our city.',
+    address: '14 Independence Avenue, Osu, Accra, Ghana',
+    latitude: 5.56,
+    longitude: -0.1816,
+    map_query: 'Osu, Accra, Ghana',
+    phone: '+233 30 200 1234',
+    whatsapp: '+233502001234',
+    email: 'hello@rohiapp.church',
+    service_times: 'Sundays 8:00 AM & 10:30 AM • Wednesdays 6:30 PM (Bible Study)'
+  },
+  paystack: {
+    enabled: false,
+    test_mode: true,
+    public_key: '',
+    secret_key: '',
+    has_secret_key: false,
+    secret_key_masked: '',
+    categories: 'Tithe, Offering, Missions, Building Fund, Welfare',
+    preset_amounts: '20, 50, 100, 200, 500'
+  }
 };
 
 const CURRENCY_PRESETS = [
@@ -28,13 +51,22 @@ export default function AdminSystemConfig({ settings = {}, systemStatus }) {
   const [backingUp, setBackingUp] = useState(false);
 
   useEffect(() => {
+    const ps = settings.paystack || {};
     setForm({
       branding: { ...DEFAULT_SETTINGS.branding, ...(settings.branding || {}) },
       notifications: { ...DEFAULT_SETTINGS.notifications, ...(settings.notifications || {}) },
       maintenance: { ...DEFAULT_SETTINGS.maintenance, ...(settings.maintenance || {}) },
       backup: { ...DEFAULT_SETTINGS.backup, ...(settings.backup || {}) },
       security: { ...DEFAULT_SETTINGS.security, ...(settings.security || {}) },
-      currency: { ...DEFAULT_SETTINGS.currency, ...(settings.currency || {}) }
+      currency: { ...DEFAULT_SETTINGS.currency, ...(settings.currency || {}) },
+      church_info: { ...DEFAULT_SETTINGS.church_info, ...(settings.church_info || {}) },
+      paystack: {
+        ...DEFAULT_SETTINGS.paystack,
+        ...ps,
+        secret_key: '',
+        categories: Array.isArray(ps.categories) ? ps.categories.join(', ') : ps.categories || DEFAULT_SETTINGS.paystack.categories,
+        preset_amounts: Array.isArray(ps.preset_amounts) ? ps.preset_amounts.join(', ') : ps.preset_amounts || DEFAULT_SETTINGS.paystack.preset_amounts
+      }
     });
   }, [settings]);
 
@@ -166,6 +198,62 @@ export default function AdminSystemConfig({ settings = {}, systemStatus }) {
                 onChange={(e) => setForm({ ...form, currency: { ...form.currency, label: e.target.value } })}
                 className="input"
               />
+            </label>
+          </div>
+        </div>
+
+        {/* Church Info & Location */}
+        <div className="card p-5 space-y-4 lg:col-span-2">
+          <h2 className="flex items-center gap-2 text-sm font-bold"><Church className="h-4 w-4 text-primary" /> Church Info &amp; Location (About Page)</h2>
+          <div className="grid gap-3 sm:grid-cols-2 text-xs">
+            <input type="text" placeholder="Church Name" value={form.church_info.name} onChange={(e) => setForm({ ...form, church_info: { ...form.church_info, name: e.target.value } })} className="input" />
+            <input type="text" placeholder="Tagline" value={form.church_info.tagline} onChange={(e) => setForm({ ...form, church_info: { ...form.church_info, tagline: e.target.value } })} className="input" />
+            <input type="text" placeholder="Physical Address" value={form.church_info.address} onChange={(e) => setForm({ ...form, church_info: { ...form.church_info, address: e.target.value } })} className="input" />
+            <input type="text" placeholder="Google Maps Search Query" value={form.church_info.map_query} onChange={(e) => setForm({ ...form, church_info: { ...form.church_info, map_query: e.target.value } })} className="input" />
+            <input type="number" step="0.0001" placeholder="Latitude (e.g. 5.5600)" value={form.church_info.latitude} onChange={(e) => setForm({ ...form, church_info: { ...form.church_info, latitude: Number(e.target.value) } })} className="input" />
+            <input type="number" step="0.0001" placeholder="Longitude (e.g. -0.1816)" value={form.church_info.longitude} onChange={(e) => setForm({ ...form, church_info: { ...form.church_info, longitude: Number(e.target.value) } })} className="input" />
+            <input type="text" placeholder="Phone Number" value={form.church_info.phone} onChange={(e) => setForm({ ...form, church_info: { ...form.church_info, phone: e.target.value } })} className="input" />
+            <input type="text" placeholder="WhatsApp Number (digits + country code)" value={form.church_info.whatsapp} onChange={(e) => setForm({ ...form, church_info: { ...form.church_info, whatsapp: e.target.value } })} className="input" />
+            <input type="email" placeholder="Contact Email" value={form.church_info.email} onChange={(e) => setForm({ ...form, church_info: { ...form.church_info, email: e.target.value } })} className="input" />
+            <input type="text" placeholder="Service Times" value={form.church_info.service_times} onChange={(e) => setForm({ ...form, church_info: { ...form.church_info, service_times: e.target.value } })} className="input" />
+          </div>
+          <textarea rows={2} placeholder="Brief description about your church..." value={form.church_info.about} onChange={(e) => setForm({ ...form, church_info: { ...form.church_info, about: e.target.value } })} className="input text-xs" />
+        </div>
+
+        {/* Paystack Giving Configuration */}
+        <div className="card p-5 space-y-4 lg:col-span-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-sm font-bold"><CreditCard className="h-4 w-4 text-primary" /> Paystack Giving Configuration (Offerings &amp; Donations)</h2>
+            <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${form.paystack.has_secret_key ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+              {form.paystack.has_secret_key ? `Secret key saved (${form.paystack.secret_key_masked})` : 'Secret key not set yet'}
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-6 text-sm">
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={Boolean(form.paystack.enabled)} onChange={(e) => setForm({ ...form, paystack: { ...form.paystack, enabled: e.target.checked } })} className="rounded text-primary" />
+              Enable online giving
+            </label>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={Boolean(form.paystack.test_mode)} onChange={(e) => setForm({ ...form, paystack: { ...form.paystack, test_mode: e.target.checked } })} className="rounded text-primary" />
+              Test Mode (sandbox keys)
+            </label>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 text-xs">
+            <label className="space-y-1">
+              <span className="text-slate-500">Paystack Public Key (pk_test_... / pk_live_...)</span>
+              <input type="text" placeholder="pk_test_..." value={form.paystack.public_key} onChange={(e) => setForm({ ...form, paystack: { ...form.paystack, public_key: e.target.value } })} className="input" />
+            </label>
+            <label className="space-y-1">
+              <span className="text-slate-500">Paystack Secret Key (leave blank to keep existing)</span>
+              <input type="password" placeholder="sk_test_... (never exposed publicly)" value={form.paystack.secret_key} onChange={(e) => setForm({ ...form, paystack: { ...form.paystack, secret_key: e.target.value } })} className="input" />
+            </label>
+            <label className="space-y-1">
+              <span className="text-slate-500">Giving Categories (comma-separated)</span>
+              <input type="text" value={form.paystack.categories} onChange={(e) => setForm({ ...form, paystack: { ...form.paystack, categories: e.target.value } })} className="input" />
+            </label>
+            <label className="space-y-1">
+              <span className="text-slate-500">Preset Amounts (comma-separated)</span>
+              <input type="text" value={form.paystack.preset_amounts} onChange={(e) => setForm({ ...form, paystack: { ...form.paystack, preset_amounts: e.target.value } })} className="input" />
             </label>
           </div>
         </div>

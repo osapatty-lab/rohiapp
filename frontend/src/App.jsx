@@ -18,6 +18,11 @@ const DevotionDetailPage = lazy(() => import('./pages/DevotionDetailPage'));
 const HistoryPage = lazy(() => import('./pages/HistoryPage'));
 const CommunityPage = lazy(() => import('./pages/CommunityPage'));
 const WorshipPage = lazy(() => import('./pages/WorshipPage'));
+const BiblePage = lazy(() => import('./pages/BiblePage'));
+const NotesPage = lazy(() => import('./pages/NotesPage'));
+const EventsPage = lazy(() => import('./pages/EventsPage'));
+const GivePage = lazy(() => import('./pages/GivePage'));
+const AboutChurchPage = lazy(() => import('./pages/AboutChurchPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 const AdminPage = lazy(() => import('./pages/AdminPage'));
 
@@ -59,6 +64,11 @@ export default function App() {
             <Route path="/history" element={<HistoryPage />} />
             <Route path="/community" element={<CommunityPage />} />
             <Route path="/worship" element={<WorshipPage />} />
+            <Route path="/bible" element={<BiblePage />} />
+            <Route path="/notes" element={<NotesPage />} />
+            <Route path="/events" element={<EventsPage />} />
+            <Route path="/give" element={<GivePage />} />
+            <Route path="/about" element={<AboutChurchPage />} />
             <Route
               path="/profile"
               element={
