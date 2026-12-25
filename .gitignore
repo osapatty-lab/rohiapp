@@ -10,3 +10,4 @@ backend/uploads/
 backend/backups/
 ~$*.docx
 specifications_old.docx
+deploy-*.zip
