@@ -156,7 +156,7 @@ export default function AdminAnnouncementsManager({ announcements = [], canEdit 
                 <input type="file" accept="image/*" className="hidden" onChange={(e) => handleImageUpload(e.target.files?.[0])} />
               </label>
             </div>
-            <input type="url" placeholder="External link URL (https://...)" value={form.link_url} onChange={(e) => setForm({ ...form, link_url: e.target.value })} className="input" />
+            <input type="text" placeholder="Link URL (/community, /worship, or https://...)" value={form.link_url} onChange={(e) => setForm({ ...form, link_url: e.target.value })} className="input" />
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">

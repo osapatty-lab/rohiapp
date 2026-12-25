@@ -243,6 +243,43 @@ export const deleteSocialLink = createAsyncThunk('admin/deleteSocialLink', async
   }
 });
 
+// Worship Media Library (Music & Videos)
+export const fetchAdminWorshipSongs = createAsyncThunk('admin/worshipSongs', async (_, { rejectWithValue }) => {
+  try {
+    const res = await api.get('/admin/worship-songs/list');
+    return res.data.songs;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to load music & videos'));
+  }
+});
+
+export const createAdminWorshipSong = createAsyncThunk('admin/createWorshipSong', async (payload, { rejectWithValue }) => {
+  try {
+    const res = await api.post('/admin/worship-songs/create', payload);
+    return res.data.song;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to add media item'));
+  }
+});
+
+export const updateAdminWorshipSong = createAsyncThunk('admin/updateWorshipSong', async ({ id, data }, { rejectWithValue }) => {
+  try {
+    const res = await api.put(`/admin/worship-songs/update/${id}`, data);
+    return res.data.song;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to update media item'));
+  }
+});
+
+export const deleteAdminWorshipSong = createAsyncThunk('admin/deleteWorshipSong', async (id, { rejectWithValue }) => {
+  try {
+    await api.delete(`/admin/worship-songs/delete/${id}`);
+    return id;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to delete media item'));
+  }
+});
+
 // Users
 export const fetchAdminUsers = createAsyncThunk('admin/users', async (params = {}, { rejectWithValue }) => {
   try {
@@ -320,6 +357,7 @@ const adminSlice = createSlice({
     mediaPlatforms: [],
     podcastEpisodes: [],
     socialLinks: [],
+    worshipSongs: [],
     users: [],
     reports: [],
     loading: false
@@ -416,6 +454,20 @@ const adminSlice = createSlice({
       })
       .addCase(deleteSocialLink.fulfilled, (state, action) => {
         state.socialLinks = state.socialLinks.filter((l) => l.id !== action.payload);
+      })
+      // Worship Media Library
+      .addCase(fetchAdminWorshipSongs.fulfilled, (state, action) => {
+        state.worshipSongs = action.payload;
+      })
+      .addCase(createAdminWorshipSong.fulfilled, (state, action) => {
+        state.worshipSongs.unshift(action.payload);
+      })
+      .addCase(updateAdminWorshipSong.fulfilled, (state, action) => {
+        const idx = state.worshipSongs.findIndex((s) => s.id === action.payload.id);
+        if (idx !== -1) state.worshipSongs[idx] = action.payload;
+      })
+      .addCase(deleteAdminWorshipSong.fulfilled, (state, action) => {
+        state.worshipSongs = state.worshipSongs.filter((s) => s.id !== action.payload);
       })
       // Users
       .addCase(fetchAdminUsers.fulfilled, (state, action) => {

@@ -50,4 +50,13 @@ api.interceptors.response.use(
   }
 );
 
+export function resolveMediaUrl(url) {
+  if (!url) return '';
+  if (url.startsWith('/uploads/')) {
+    const origin = (process.env.API_BASE_URL || '').replace(/\/$/, '');
+    return `${origin}${url}`;
+  }
+  return url;
+}
+
 export default api;

@@ -1,14 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { Music, Sparkles, Radio, ExternalLink } from 'lucide-react';
-import api from '../services/api';
+import api, { resolveMediaUrl } from '../services/api';
 import { fetchWorshipSongs, fetchPlaylists, addSongToPlaylist } from '../store/slices/worshipSlice';
 import { addToast } from '../store/slices/uiSlice';
 import { getOfflineSongs, saveSongOffline, removeSongOffline } from '../services/offlineStorage';
 import SongCard from '../components/worship/SongCard';
 import PlaylistManager from '../components/worship/PlaylistManager';
 
-const STYLES = ['All', 'Contemporary', 'Acoustic', 'Lo-Fi Worship', 'Gospel', 'Hymns'];
+const STYLES = ['All', 'Smooth Jazz', 'Lo-Fi Worship', 'Acoustic', 'Contemporary', 'Gospel', 'Hymns'];
 
 export default function WorshipPage() {
   const dispatch = useDispatch();
@@ -98,16 +99,29 @@ export default function WorshipPage() {
         </div>
       </div>
 
-      {/* Active Mini Audio Player */}
+      {/* Active Mini Audio / Video Player */}
       {currentSong && (
-        <div className="card flex flex-col items-center gap-3 border-primary/40 bg-primary/5 p-4 sm:flex-row">
-          <div className="flex-1">
-            <p className="text-xs font-bold uppercase text-primary">Now Playing</p>
-            <p className="text-sm font-bold text-ink dark:text-white">
-              {currentSong.title} &middot; <span className="font-normal text-slate-500">{currentSong.artist}</span>
-            </p>
+        <div className="card space-y-3 border-primary/40 bg-primary/5 p-4">
+          <div className="flex flex-col items-center gap-3 sm:flex-row">
+            <div className="flex-1">
+              <p className="text-xs font-bold uppercase text-primary">Now Playing</p>
+              <p className="text-sm font-bold text-ink dark:text-white">
+                {currentSong.title} &middot; <span className="font-normal text-slate-500">{currentSong.artist}</span>
+              </p>
+            </div>
+            {currentSong.audio_url && (
+              <audio ref={audioRef} controls src={resolveMediaUrl(currentSong.audio_url)} className="w-full sm:w-80" />
+            )}
           </div>
-          <audio ref={audioRef} controls src={currentSong.audio_url} className="w-full sm:w-80" />
+          {currentSong.video_url && (
+            <video
+              controls
+              preload="metadata"
+              src={resolveMediaUrl(currentSong.video_url)}
+              className="aspect-video w-full max-w-xl rounded-xl bg-slate-950"
+              aria-label={`Video for ${currentSong.title}`}
+            />
+          )}
         </div>
       )}
 
@@ -181,8 +195,8 @@ export default function WorshipPage() {
                     <p className="mt-0.5 text-xs text-slate-500">{ep.description}</p>
                   </div>
                 </div>
-                <audio controls preload="none" className="w-full" aria-label={`Podcast episode ${ep.title}`}>
-                  <source src={ep.audio_file_url} type="audio/mpeg" />
+                <audio controls preload="metadata" className="w-full" aria-label={`Podcast episode ${ep.title}`}>
+                  <source src={resolveMediaUrl(ep.audio_file_url)} type="audio/mpeg" />
                 </audio>
               </div>
             ))}
@@ -197,21 +211,37 @@ export default function WorshipPage() {
             Connect &amp; Watch
           </h2>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {media.platforms.map((p) => (
-              <a
-                key={p.id}
-                href={p.platform_url}
-                target="_blank"
-                rel="noreferrer"
-                className="card flex items-center justify-between gap-2 p-4 transition hover:border-primary"
-              >
-                <div>
-                  <p className="text-xs font-bold uppercase text-primary">{p.platform_name}</p>
-                  <p className="truncate text-xs text-slate-500">{p.metadata?.title || 'Open channel'}</p>
-                </div>
-                <ExternalLink className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
-              </a>
-            ))}
+            {media.platforms.map((p) => {
+              const isInternal = p.platform_url && p.platform_url.startsWith('/');
+              const content = (
+                <>
+                  <div>
+                    <p className="text-xs font-bold uppercase text-primary">{p.platform_name}</p>
+                    <p className="truncate text-xs text-slate-500">{p.metadata?.title || 'Open channel'}</p>
+                  </div>
+                  <ExternalLink className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+                </>
+              );
+              return isInternal ? (
+                <Link
+                  key={p.id}
+                  to={p.platform_url}
+                  className="card flex items-center justify-between gap-2 p-4 transition hover:border-primary"
+                >
+                  {content}
+                </Link>
+              ) : (
+                <a
+                  key={p.id}
+                  href={p.platform_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="card flex items-center justify-between gap-2 p-4 transition hover:border-primary"
+                >
+                  {content}
+                </a>
+              );
+            })}
           </div>
         </section>
       )}

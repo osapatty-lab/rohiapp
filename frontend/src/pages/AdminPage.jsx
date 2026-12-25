@@ -8,7 +8,8 @@ import {
   Users,
   Settings,
   Flag,
-  ShieldCheck
+  ShieldCheck,
+  Music
 } from 'lucide-react';
 import {
   fetchAdminAnalytics,
@@ -19,6 +20,7 @@ import {
   fetchMediaPlatforms,
   fetchPodcastEpisodes,
   fetchSocialLinks,
+  fetchAdminWorshipSongs,
   fetchAdminUsers,
   fetchAdminReports
 } from '../store/slices/adminSlice';
@@ -26,6 +28,7 @@ import AdminDashboardOverview from '../components/admin/AdminDashboardOverview';
 import AdminDevotionalsManager from '../components/admin/AdminDevotionalsManager';
 import AdminAnnouncementsManager from '../components/admin/AdminAnnouncementsManager';
 import AdminSocialMediaManager from '../components/admin/AdminSocialMediaManager';
+import AdminMediaLibraryManager from '../components/admin/AdminMediaLibraryManager';
 import AdminUsersManager from '../components/admin/AdminUsersManager';
 import AdminSystemConfig from '../components/admin/AdminSystemConfig';
 import AdminReportsManager from '../components/admin/AdminReportsManager';
@@ -42,6 +45,7 @@ export default function AdminPage() {
     mediaPlatforms,
     podcastEpisodes,
     socialLinks,
+    worshipSongs,
     users,
     reports
   } = useSelector((state) => state.admin);
@@ -59,6 +63,9 @@ export default function AdminPage() {
     }
     if (canManageSocial || role === 'analytics_viewer') {
       list.push({ id: 'social', label: 'Social & Podcasts', icon: Radio });
+    }
+    if (canManageContent || canManageSocial || role === 'analytics_viewer') {
+      list.push({ id: 'media', label: 'Music & Videos', icon: Music });
     }
     if (isSuper) {
       list.push({ id: 'users', label: 'Users', icon: Users });
@@ -85,6 +92,9 @@ export default function AdminPage() {
       dispatch(fetchMediaPlatforms());
       dispatch(fetchPodcastEpisodes());
       dispatch(fetchSocialLinks());
+    }
+    if (canManageContent || canManageSocial || role === 'analytics_viewer') {
+      dispatch(fetchAdminWorshipSongs());
     }
     if (isSuper) {
       dispatch(fetchAdminUsers());
@@ -137,6 +147,12 @@ export default function AdminPage() {
           episodes={podcastEpisodes}
           links={socialLinks}
           canEdit={canManageSocial}
+        />
+      )}
+      {tab === 'media' && (
+        <AdminMediaLibraryManager
+          songs={worshipSongs}
+          canEdit={canManageContent || canManageSocial}
         />
       )}
       {tab === 'users' && isSuper && <AdminUsersManager users={users} />}

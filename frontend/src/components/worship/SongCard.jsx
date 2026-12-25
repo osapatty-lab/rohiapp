@@ -1,5 +1,6 @@
 import React from 'react';
 import { Play, Pause, Download, Check, ExternalLink, ListPlus } from 'lucide-react';
+import { resolveMediaUrl } from '../../services/api';
 
 function formatDuration(sec = 0) {
   const m = Math.floor(sec / 60);
@@ -20,7 +21,7 @@ export default function SongCard({
     <article className="card flex flex-col gap-3 p-4 transition hover:shadow-md">
       <div className="flex items-center gap-3">
         <img
-          src={song.cover_url || `https://picsum.photos/seed/ff${song.id}/160/160`}
+          src={resolveMediaUrl(song.cover_url) || `https://picsum.photos/seed/ff${song.id}/160/160`}
           alt={`${song.title} cover art`}
           className="h-14 w-14 rounded-xl object-cover"
           loading="lazy"
@@ -33,6 +34,11 @@ export default function SongCard({
               {song.worship_style}
             </span>
             <span className="text-[11px] text-slate-400">{formatDuration(song.duration_seconds)}</span>
+            {song.video_url && (
+              <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-200">
+                Video
+              </span>
+            )}
           </div>
         </div>
         <button

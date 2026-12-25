@@ -1,5 +1,6 @@
 import React from 'react';
 import { Headphones, Video } from 'lucide-react';
+import { resolveMediaUrl } from '../../services/api';
 
 export default function MediaPlayer({ audioUrl, videoUrl, title }) {
   if (!audioUrl && !videoUrl) return null;
@@ -17,8 +18,8 @@ export default function MediaPlayer({ audioUrl, videoUrl, title }) {
               <p className="text-xs text-slate-500">3–5 min guided reflection</p>
             </div>
           </div>
-          <audio controls preload="none" className="w-full" aria-label={`Audio meditation for ${title}`}>
-            <source src={audioUrl} type="audio/mpeg" />
+          <audio controls preload="metadata" className="w-full" aria-label={`Audio meditation for ${title}`}>
+            <source src={resolveMediaUrl(audioUrl)} type="audio/mpeg" />
             Your browser does not support the audio element.
           </audio>
         </div>
@@ -41,7 +42,7 @@ export default function MediaPlayer({ audioUrl, videoUrl, title }) {
             className="aspect-video w-full rounded-xl bg-slate-950"
             aria-label={`Worship video clip for ${title}`}
           >
-            <source src={videoUrl} type="video/mp4" />
+            <source src={resolveMediaUrl(videoUrl)} type="video/mp4" />
             Your browser does not support the video tag.
           </video>
         </div>

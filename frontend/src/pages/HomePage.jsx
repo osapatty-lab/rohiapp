@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { Bookmark, CheckCircle2, Share2, Download, Calendar, Flame, Megaphone, ExternalLink } from 'lucide-react';
 import api from '../services/api';
@@ -123,16 +124,24 @@ export default function HomePage() {
                   <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">{a.content}</p>
                 </div>
               </div>
-              {a.link_url && (
-                <a
-                  href={a.link_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="btn-secondary shrink-0 py-1.5 text-xs"
-                >
-                  Learn more <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                </a>
-              )}
+              {a.link_url &&
+                (a.link_url.startsWith('/') ? (
+                  <Link
+                    to={a.link_url}
+                    className="btn-secondary shrink-0 py-1.5 text-xs"
+                  >
+                    Learn more
+                  </Link>
+                ) : (
+                  <a
+                    href={a.link_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-secondary shrink-0 py-1.5 text-xs"
+                  >
+                    Learn more <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  </a>
+                ))}
             </div>
           ))}
         </section>

@@ -94,12 +94,14 @@ router.post(
       return res.status(400).json({ error: 'No media file provided' });
     }
     const url = `/uploads/media/${req.file.filename}`;
+    const fullUrl = `${req.protocol}://${req.get('host')}${url}`;
     await logAdminAction(req, 'upload_media', 'media', req.file.filename, {
       mimetype: req.file.mimetype,
       size: req.file.size
     });
     return res.status(201).json({
       url,
+      fullUrl,
       filename: req.file.filename,
       mimetype: req.file.mimetype,
       size: req.file.size
@@ -739,6 +741,134 @@ router.delete('/social-links/delete/:id', requireAdminRole('social_media_manager
     return next(err);
   }
 });
+
+// ============================================================
+// WORSHIP MEDIA LIBRARY (Music & Video Uploads)
+// ============================================================
+router.get(
+  '/worship-songs/list',
+  requireAdminRole('content_manager', 'social_media_manager', 'analytics_viewer'),
+  async (_req, res, next) => {
+    try {
+      const { rows } = await query('SELECT * FROM worship_songs ORDER BY created_at DESC, id DESC');
+      return res.json({ songs: rows });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
+router.post(
+  '/worship-songs/create',
+  requireAdminRole('content_manager', 'social_media_manager'),
+  [
+    body('title').trim().isLength({ min: 2, max: 200 }).withMessage('Title is required'),
+    body('artist').optional().trim().isLength({ max: 150 }),
+    body('worship_style').optional().trim().isLength({ max: 60 }),
+    body('duration_seconds').optional().isInt({ min: 0 }),
+    body('audio_url').optional({ nullable: true }).isString(),
+    body('video_url').optional({ nullable: true }).isString(),
+    body('cover_url').optional({ nullable: true }).isString(),
+    body('is_recommended').optional().isBoolean()
+  ],
+  handleValidation,
+  async (req, res, next) => {
+    try {
+      const {
+        title,
+        artist = 'RohiApp Media',
+        worship_style = 'Smooth Jazz',
+        duration_seconds = 0,
+        audio_url = null,
+        video_url = null,
+        cover_url = null,
+        spotify_url = null,
+        apple_music_url = null,
+        is_recommended = false
+      } = req.body;
+
+      if (!audio_url && !video_url) {
+        return res.status(400).json({ error: 'Please provide or upload an audio or video file' });
+      }
+
+      const { rows } = await query(
+        `INSERT INTO worship_songs (
+           title, artist, worship_style, duration_seconds, audio_url, video_url,
+           cover_url, spotify_url, apple_music_url, is_recommended
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+         RETURNING *`,
+        [
+          title,
+          artist || 'RohiApp Media',
+          worship_style || 'Smooth Jazz',
+          Number(duration_seconds) || 0,
+          audio_url || null,
+          video_url || null,
+          cover_url || null,
+          spotify_url || null,
+          apple_music_url || null,
+          Boolean(is_recommended)
+        ]
+      );
+      await logAdminAction(req, 'create_worship_media', 'worship_song', rows[0].id, { title, worship_style });
+      return res.status(201).json({ song: rows[0] });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
+router.put(
+  '/worship-songs/update/:id',
+  requireAdminRole('content_manager', 'social_media_manager'),
+  async (req, res, next) => {
+    try {
+      const existing = await query('SELECT * FROM worship_songs WHERE id = $1', [req.params.id]);
+      if (!existing.rows.length) return res.status(404).json({ error: 'Media item not found' });
+      const cur = existing.rows[0];
+      const { rows } = await query(
+        `UPDATE worship_songs
+         SET title = $1, artist = $2, worship_style = $3, duration_seconds = $4,
+             audio_url = $5, video_url = $6, cover_url = $7,
+             spotify_url = $8, apple_music_url = $9, is_recommended = $10
+         WHERE id = $11
+         RETURNING *`,
+        [
+          req.body.title ?? cur.title,
+          req.body.artist ?? cur.artist,
+          req.body.worship_style ?? cur.worship_style,
+          req.body.duration_seconds !== undefined ? Number(req.body.duration_seconds) || 0 : cur.duration_seconds,
+          req.body.audio_url !== undefined ? req.body.audio_url || null : cur.audio_url,
+          req.body.video_url !== undefined ? req.body.video_url || null : cur.video_url,
+          req.body.cover_url !== undefined ? req.body.cover_url || null : cur.cover_url,
+          req.body.spotify_url !== undefined ? req.body.spotify_url || null : cur.spotify_url,
+          req.body.apple_music_url !== undefined ? req.body.apple_music_url || null : cur.apple_music_url,
+          req.body.is_recommended !== undefined ? Boolean(req.body.is_recommended) : cur.is_recommended,
+          req.params.id
+        ]
+      );
+      await logAdminAction(req, 'update_worship_media', 'worship_song', rows[0].id, { title: rows[0].title });
+      return res.json({ song: rows[0] });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
+router.delete(
+  '/worship-songs/delete/:id',
+  requireAdminRole('content_manager', 'social_media_manager'),
+  async (req, res, next) => {
+    try {
+      const { rows } = await query('DELETE FROM worship_songs WHERE id = $1 RETURNING id, title', [req.params.id]);
+      if (!rows.length) return res.status(404).json({ error: 'Media item not found' });
+      await logAdminAction(req, 'delete_worship_media', 'worship_song', rows[0].id, { title: rows[0].title });
+      return res.json({ deleted: true, id: rows[0].id });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
 
 // ============================================================
 // USER MANAGEMENT (super_admin / admin)

@@ -249,6 +249,7 @@ CREATE TABLE IF NOT EXISTS worship_songs (
   worship_style VARCHAR(60) NOT NULL,
   duration_seconds INTEGER NOT NULL DEFAULT 240,
   audio_url TEXT,
+  video_url TEXT,
   cover_url TEXT,
   spotify_url TEXT,
   apple_music_url TEXT,

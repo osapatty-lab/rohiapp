@@ -121,7 +121,7 @@ And the promise that follows is remarkably practical. Peace isn''t always a sudd
 So before you scroll one more time, take two slow minutes. Breathe in deeply, exhale the tension in your shoulders, and write down one worry you are tired of carrying solo. Turn that exact sentence into a prayer. Add one line of thanks for something good right in front of you. Tomorrow''s questions can wait until tomorrow; today, you are allowed to breathe and walk in quiet peace.
 
 Prayer: God, thank You for meeting me right in the middle of a noisy week. I hand over the things I cannot control and ask You to guard my mind with steady, unshakable peace today. Amen.',
-    'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3',
+    'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Smooth%20Lovin.mp3',
     'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
     'What is one notification, habit, or thought loop you want to mute this week so you can make room for peace?',
     ARRAY['peace', 'anxiety', 'prayer'],
@@ -149,8 +149,8 @@ Think about the areas of your life where you feel behind right now. Maybe it''s 
 Celebration isn''t reserved for the finish line. Mark the small win of opening this app today. Acknowledge that choosing hope over cynicism counts. Consistency beats intensity every single time, and God is deeply present in every tiny step you take toward Him.
 
 Prayer: Lord, help me stay faithful in the quiet days when progress feels slow. Teach me to celebrate small obedience and trust that You are working beneath the surface. Amen.',
-    'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3',
-    'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
+    'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Night%20on%20the%20Docks%20-%20Sax.mp3',
+    'https://samplelib.com/lib/preview/mp4/sample-5s.mp4',
     'What is one small, realistic habit you are proud of keeping alive right now?',
     ARRAY['growth', 'habits', 'grace'],
     (SELECT id FROM users WHERE email = 'admin@faithflow.app'),
@@ -177,8 +177,8 @@ And it works both ways. Right now, there is probably someone in your circle who 
 Don''t wait until you feel completely put together to join a group or lean into community. Authentic fellowship starts with open hands and ordinary honesty. Show up as you are, listen generously, and let yourself be known.
 
 Prayer: Father, thank You for placing friends and community in my life. Give me the courage to ask for help when I need it and the attentiveness to lift someone else up today. Amen.',
-    'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3',
-    'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
+    'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Bossa%20Antigua.mp3',
+    'https://samplelib.com/lib/preview/mp4/sample-10s.mp4',
     'Who is one person you can check in on or ask to pray with you this week?',
     ARRAY['community', 'friendship', 'encouragement'],
     (SELECT id FROM users WHERE email = 'admin@faithflow.app'),
@@ -205,7 +205,7 @@ Think of GPS navigation. You don''t need to memorize every street between here a
 Take a breath today if you are waiting on an answer that hasn''t arrived yet. Waiting rooms are rarely wasted seasons. Keep doing the next good thing in front of you, seek wise counsel from people you trust, and hold your plans with open hands.
 
 Prayer: Jesus, I want to follow Your direction more than my own comfort. Give me wisdom for the decision in front of me and steady trust while I wait for the next step. Amen.',
-    'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3',
+    'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Lobby%20Time.mp3',
     'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
     'Where in your life right now do you feel the tension between planning ahead and trusting God with the outcome?',
     ARRAY['wisdom', 'purpose', 'trust'],
@@ -233,8 +233,8 @@ When you wake up tomorrow, start with the assumption that God is glad to see you
 Let today be a clean chapter. Unpack the old regret, thank God for His faithfulness, and walk into the morning with quiet confidence that you are deeply loved.
 
 Prayer: Merciful God, thank You that Your grace does not run out on my tough days. Help me receive Your fresh mercy today and share that same kindness with everyone I meet. Amen.',
-    'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-5.mp3',
-    'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
+    'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Shades%20of%20Spring.mp3',
+    'https://samplelib.com/lib/preview/mp4/sample-5s.mp4',
     'What is one thing from yesterday you are ready to release so you can receive a fresh start?',
     ARRAY['mercy', 'grace', 'renewal'],
     (SELECT id FROM users WHERE email = 'admin@faithflow.app'),
@@ -242,17 +242,17 @@ Prayer: Merciful God, thank You that Your grace does not run out on my tough day
   )
 ON CONFLICT (date) DO NOTHING;
 
--- Seed Worship Songs (original sample catalog with streaming links)
+-- Seed Worship Songs (free-to-use smooth jazz & calm instrumental tracks — Kevin MacLeod / Incompetech CC-BY)
 INSERT INTO worship_songs (title, artist, worship_style, duration_seconds, audio_url, cover_url, spotify_url, apple_music_url, is_recommended)
 VALUES
-  ('Morning Light Over Zion', 'Riverway Collective', 'Contemporary', 252, 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3', 'https://picsum.photos/seed/worship1/400/400', 'https://open.spotify.com/', 'https://music.apple.com/', TRUE),
-  ('Still Waters (Unplugged)', 'Clara & Pines', 'Acoustic', 218, 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3', 'https://picsum.photos/seed/worship2/400/400', 'https://open.spotify.com/', 'https://music.apple.com/', TRUE),
-  ('Quiet Room Interlude', 'Selah Beats', 'Lo-Fi Worship', 195, 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3', 'https://picsum.photos/seed/worship3/400/400', 'https://open.spotify.com/', 'https://music.apple.com/', TRUE),
-  ('Rise Up With Joy', 'New Horizon Choir', 'Gospel', 284, 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3', 'https://picsum.photos/seed/worship4/400/400', 'https://open.spotify.com/', 'https://music.apple.com/', TRUE),
-  ('Anchor in the Storm', 'Harbor Street Worship', 'Contemporary', 240, 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-5.mp3', 'https://picsum.photos/seed/worship5/400/400', 'https://open.spotify.com/', 'https://music.apple.com/', FALSE),
-  ('Evening Hymn Refrain', 'Grace Chapel Strings', 'Hymns', 206, 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-6.mp3', 'https://picsum.photos/seed/worship6/400/400', 'https://open.spotify.com/', 'https://music.apple.com/', FALSE),
-  ('Late Night Gratitude', 'Selah Beats', 'Lo-Fi Worship', 180, 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-7.mp3', 'https://picsum.photos/seed/worship7/400/400', 'https://open.spotify.com/', 'https://music.apple.com/', TRUE),
-  ('Open Hands Session', 'Clara & Pines', 'Acoustic', 229, 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-8.mp3', 'https://picsum.photos/seed/worship8/400/400', 'https://open.spotify.com/', 'https://music.apple.com/', FALSE);
+  ('Smooth Lovin (Morning Reflection)', 'Kevin MacLeod', 'Smooth Jazz', 252, 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Smooth%20Lovin.mp3', 'https://picsum.photos/seed/worship1/400/400', 'https://open.spotify.com/', 'https://music.apple.com/', TRUE),
+  ('Night on the Docks (Sax Prayer)', 'Kevin MacLeod', 'Smooth Jazz', 218, 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Night%20on%20the%20Docks%20-%20Sax.mp3', 'https://picsum.photos/seed/worship2/400/400', 'https://open.spotify.com/', 'https://music.apple.com/', TRUE),
+  ('Bossa Antigua (Peaceful Hour)', 'Kevin MacLeod', 'Smooth Jazz', 268, 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Bossa%20Antigua.mp3', 'https://picsum.photos/seed/worship3/400/400', 'https://open.spotify.com/', 'https://music.apple.com/', TRUE),
+  ('Lobby Time (Quiet Study)', 'Kevin MacLeod', 'Lo-Fi Worship', 195, 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Lobby%20Time.mp3', 'https://picsum.photos/seed/worship4/400/400', 'https://open.spotify.com/', 'https://music.apple.com/', TRUE),
+  ('Shades of Spring (Acoustic Grace)', 'Kevin MacLeod', 'Acoustic', 210, 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Shades%20of%20Spring.mp3', 'https://picsum.photos/seed/worship5/400/400', 'https://open.spotify.com/', 'https://music.apple.com/', FALSE),
+  ('Apero Hour (Evening Unwind)', 'Kevin MacLeod', 'Smooth Jazz', 240, 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Apero%20Hour.mp3', 'https://picsum.photos/seed/worship6/400/400', 'https://open.spotify.com/', 'https://music.apple.com/', FALSE),
+  ('Study and Relax (Devotion Bed)', 'Kevin MacLeod', 'Lo-Fi Worship', 225, 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Study%20And%20Relax.mp3', 'https://picsum.photos/seed/worship7/400/400', 'https://open.spotify.com/', 'https://music.apple.com/', TRUE),
+  ('Backbay Lounge (Fellowship Jazz)', 'Kevin MacLeod', 'Smooth Jazz', 232, 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Backbay%20Lounge.mp3', 'https://picsum.photos/seed/worship8/400/400', 'https://open.spotify.com/', 'https://music.apple.com/', FALSE);
 
 -- Seed Prayer Groups
 INSERT INTO prayer_groups (name, description, category, created_by)
@@ -324,7 +324,7 @@ VALUES
     'Spring Youth Worship Night',
     'Join us this Friday at 7:00 PM for an acoustic worship evening, testimonies, and coffee fellowship in the Main Hall.',
     'https://picsum.photos/seed/rohi-worship-night/800/400',
-    'https://rohiapp.org/events/worship-night',
+    '/community',
     5,
     'all',
     TRUE,
@@ -336,7 +336,7 @@ VALUES
     'New 21-Day Psalms Reading Plan',
     'Start building a consistent daily scripture rhythm with our community reading plan starting next Monday.',
     'https://picsum.photos/seed/rohi-psalms-plan/800/400',
-    'https://rohiapp.org/plans/psalms-21',
+    '/history',
     3,
     'public',
     TRUE,
@@ -351,28 +351,28 @@ INSERT INTO media_platforms (platform_name, platform_url, embed_code, metadata, 
 VALUES
   (
     'podcast',
-    'https://feeds.rohiapp.org/daily-devotional.xml',
+    '/worship',
     '',
-    '{"title": "RohiApp Daily Bread", "description": "Short daily Scripture reflections and prayers.", "cover_art": "https://picsum.photos/seed/rohi-podcast/400/400", "category_tags": ["devotional", "youth", "prayer"], "schedule": "daily-06:00"}'::jsonb,
+    '{"title": "RohiApp Daily Bread", "description": "Short daily Scripture reflections and smooth jazz prayers.", "cover_art": "https://picsum.photos/seed/rohi-podcast/400/400", "category_tags": ["devotional", "youth", "prayer"], "schedule": "daily-06:00"}'::jsonb,
     TRUE
   ),
   (
     'youtube',
-    'https://www.youtube.com/@rohiappchurch',
-    '<iframe width="560" height="315" src="https://www.youtube.com/embed/videoseries?list=PLexample" title="RohiApp YouTube Playlist" frameborder="0" allowfullscreen></iframe>',
-    '{"privacy": "public", "thumbnail_url": "https://picsum.photos/seed/rohi-yt/640/360", "playlist_id": "PLexample"}'::jsonb,
+    'https://www.youtube.com',
+    '',
+    '{"privacy": "public", "thumbnail_url": "https://picsum.photos/seed/rohi-yt/640/360"}'::jsonb,
     TRUE
   ),
   (
     'facebook',
-    'https://www.facebook.com/rohiappchurch',
+    'https://www.facebook.com',
     '',
-    '{"community_url": "https://www.facebook.com/groups/rohiapp", "event_sync": true, "schedule": "weekly"}'::jsonb,
+    '{"event_sync": true, "schedule": "weekly"}'::jsonb,
     TRUE
   ),
   (
     'instagram',
-    'https://www.instagram.com/rohiappchurch',
+    'https://www.instagram.com',
     '',
     '{"story_integration": true, "hashtags": ["#RohiApp", "#DailyDevotion", "#FaithFlow", "#GenZFaith"]}'::jsonb,
     TRUE
@@ -385,7 +385,7 @@ VALUES
   (
     'Finding Peace in a Noisy World',
     'A 4-minute morning reflection on Philippians 4:6-7 with guided breathing and prayer.',
-    'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3',
+    'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Vibing%20Over%20Venus.mp3',
     'https://picsum.photos/seed/ep1/400/400',
     ARRAY['peace', 'prayer', 'anxiety'],
     252,
@@ -396,7 +396,7 @@ VALUES
   (
     'Building Habits That Last',
     'Practical ways to stay rooted in Scripture during busy college and work seasons.',
-    'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3',
+    'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Smooth%20Lovin.mp3',
     'https://picsum.photos/seed/ep2/400/400',
     ARRAY['habits', 'growth'],
     218,
@@ -409,10 +409,10 @@ ON CONFLICT DO NOTHING;
 -- Seed Social Links
 INSERT INTO social_links (platform_name, url, icon_class, is_active, display_order)
 VALUES
-  ('youtube', 'https://www.youtube.com/@rohiappchurch', 'fab fa-youtube', TRUE, 1),
-  ('facebook', 'https://www.facebook.com/rohiappchurch', 'fab fa-facebook', TRUE, 2),
-  ('instagram', 'https://www.instagram.com/rohiappchurch', 'fab fa-instagram', TRUE, 3),
-  ('twitter', 'https://x.com/rohiappchurch', 'fab fa-x-twitter', TRUE, 4)
+  ('youtube', 'https://www.youtube.com', 'fab fa-youtube', TRUE, 1),
+  ('facebook', 'https://www.facebook.com', 'fab fa-facebook', TRUE, 2),
+  ('instagram', 'https://www.instagram.com', 'fab fa-instagram', TRUE, 3),
+  ('twitter', 'https://x.com', 'fab fa-x-twitter', TRUE, 4)
 ON CONFLICT DO NOTHING;
 
 -- Seed Default System Settings
