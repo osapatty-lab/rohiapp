@@ -37,7 +37,7 @@ export default function HomePage() {
     dispatch(fetchTodayDevotion());
     api
       .get('/public/announcements')
-      .then((res) => setAnnouncements(res.data.announcements || []))
+      .then((res) => setAnnouncements(Array.isArray(res.data?.announcements) ? res.data.announcements : []))
       .catch(() => {});
   }, [dispatch]);
 

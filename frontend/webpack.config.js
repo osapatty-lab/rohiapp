@@ -15,23 +15,6 @@ module.exports = (_env, argv) => {
       publicPath: '/',
       clean: true
     },
-    ...(isProd
-      ? {
-          optimization: {
-            runtimeChunk: 'single',
-            splitChunks: {
-              chunks: 'all',
-              cacheGroups: {
-                vendors: {
-                  test: /[\\/]node_modules[\\/]/,
-                  name: 'vendors',
-                  chunks: 'all'
-                }
-              }
-            }
-          }
-        }
-      : {}),
     resolve: {
       extensions: ['.js', '.jsx']
     },

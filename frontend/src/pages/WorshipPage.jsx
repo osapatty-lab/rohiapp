@@ -29,7 +29,12 @@ export default function WorshipPage() {
     setOfflineIds(getOfflineSongs().map((s) => s.id));
     api
       .get('/public/media')
-      .then((res) => setMedia({ platforms: res.data.platforms || [], episodes: res.data.episodes || [] }))
+      .then((res) =>
+        setMedia({
+          platforms: Array.isArray(res.data?.platforms) ? res.data.platforms : [],
+          episodes: Array.isArray(res.data?.episodes) ? res.data.episodes : []
+        })
+      )
       .catch(() => {});
   }, [dispatch, user]);
 

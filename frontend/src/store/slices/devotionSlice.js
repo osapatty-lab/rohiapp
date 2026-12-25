@@ -8,6 +8,9 @@ export const fetchTodayDevotion = createAsyncThunk(
     try {
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
       const res = await api.get('/devotions/today', { params: { tz } });
+      if (!res.data || !res.data.devotion) {
+        return rejectWithValue('Backend API is not connected yet. Set API_BASE_URL in Netlify once your Render server is live.');
+      }
       saveDevotionOffline(res.data.devotion);
       return res.data.devotion;
     } catch (err) {
