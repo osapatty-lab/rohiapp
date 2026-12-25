@@ -43,14 +43,16 @@ const BIBLE_BOOKS = [
 ];
 
 const FALLBACK_TRANSLATIONS = [
-  { code: 'kjv', label: 'KJV', name: 'King James Version', copyrighted: false },
-  { code: 'web', label: 'WEB', name: 'World English Bible (Modern)', copyrighted: false },
-  { code: 'asv', label: 'ASV', name: 'American Standard Version', copyrighted: false },
-  { code: 'bbe', label: 'BBE', name: 'Bible in Basic English', copyrighted: false },
-  { code: 'niv', label: 'NIV', name: 'New International Version', copyrighted: true },
-  { code: 'nkjv', label: 'NKJV', name: 'New King James Version', copyrighted: true },
-  { code: 'esv', label: 'ESV', name: 'English Standard Version', copyrighted: true },
-  { code: 'nlt', label: 'NLT', name: 'New Living Translation', copyrighted: true }
+  { code: 'kjv', label: 'KJV', name: 'King James Version' },
+  { code: 'nkjv', label: 'NKJV', name: 'New King James Version' },
+  { code: 'esv', label: 'ESV', name: 'English Standard Version' },
+  { code: 'nlt', label: 'NLT', name: 'New Living Translation' },
+  { code: 'amp', label: 'AMP', name: 'Amplified Bible' },
+  { code: 'nasb', label: 'NASB', name: 'New American Standard Bible' },
+  { code: 'msg', label: 'MSG', name: 'The Message' },
+  { code: 'web', label: 'WEB', name: 'World English Bible' },
+  { code: 'asv', label: 'ASV', name: 'American Standard Version' },
+  { code: 'bbe', label: 'BBE', name: 'Bible in Basic English' }
 ];
 
 export default function BiblePage() {
@@ -145,7 +147,7 @@ export default function BiblePage() {
             Holy Bible
           </h1>
           <p className="mt-0.5 text-sm text-slate-500">
-            Read Scripture in KJV, WEB, ASV, BBE, and switch to NIV/NKJV/ESV/NLT anytime.
+            Read Scripture in KJV, NKJV, ESV, NLT, AMP, NASB, MSG, WEB, ASV, and BBE — right inside the app.
           </p>
         </div>
 
@@ -202,7 +204,7 @@ export default function BiblePage() {
           >
             {translations.map((t) => (
               <option key={t.code} value={t.code}>
-                {t.label} — {t.name}{t.copyrighted ? ' (Preview + Link)' : ''}
+                {t.label} — {t.name}
               </option>
             ))}
           </select>
@@ -279,27 +281,6 @@ export default function BiblePage() {
           </div>
         )}
       </div>
-
-      {/* Copyrighted translation notice */}
-      {passage?.copyrighted && passage.notice && (
-        <div className="card flex flex-col gap-3 border-l-4 border-l-accent p-4 md:flex-row md:items-center md:justify-between">
-          <div className="flex items-start gap-2.5 text-xs leading-relaxed text-slate-700 dark:text-slate-200">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
-            <p>{passage.notice}</p>
-          </div>
-          {passage.externalUrl && (
-            <a
-              href={passage.externalUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-accent shrink-0 self-start py-2 text-xs md:self-center"
-            >
-              Read {passage.translation} on BibleGateway
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-            </a>
-          )}
-        </div>
-      )}
 
       {/* Chapter content */}
       <article className="card p-4 sm:p-6 md:p-8">

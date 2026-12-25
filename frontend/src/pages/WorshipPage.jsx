@@ -2,14 +2,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { Music, Sparkles, Radio, ExternalLink } from 'lucide-react';
-import api, { resolveMediaUrl } from '../services/api';
+import api, { resolveMediaUrl, normalizeHref, isInternalRoute } from '../services/api';
 import { fetchWorshipSongs, fetchPlaylists, addSongToPlaylist } from '../store/slices/worshipSlice';
 import { addToast } from '../store/slices/uiSlice';
 import { getOfflineSongs, saveSongOffline, removeSongOffline } from '../services/offlineStorage';
 import SongCard from '../components/worship/SongCard';
 import PlaylistManager from '../components/worship/PlaylistManager';
 
-const STYLES = ['All', 'Smooth Jazz', 'Lo-Fi Worship', 'Acoustic', 'Contemporary', 'Gospel', 'Hymns'];
+const STYLES = ['All', 'Local', 'Contemporary', 'Gospel', 'Jazz', 'Afro Gospel', 'Sermon'];
 
 export default function WorshipPage() {
   const dispatch = useDispatch();
@@ -77,7 +77,7 @@ export default function WorshipPage() {
             Worship Library
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Stream on Spotify or Apple Music, download for offline listening, and build custom playlists.
+            Listen to uplifting music and sermons, save tracks for offline listening, and build playlists.
           </p>
         </div>
 
@@ -212,7 +212,8 @@ export default function WorshipPage() {
           </h2>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {media.platforms.map((p) => {
-              const isInternal = p.platform_url && p.platform_url.startsWith('/');
+              const targetUrl = normalizeHref(p.platform_url);
+              const isInternal = isInternalRoute(targetUrl);
               const content = (
                 <>
                   <div>
@@ -225,7 +226,7 @@ export default function WorshipPage() {
               return isInternal ? (
                 <Link
                   key={p.id}
-                  to={p.platform_url}
+                  to={targetUrl}
                   className="card flex items-center justify-between gap-2 p-4 transition hover:border-primary"
                 >
                   {content}
@@ -233,7 +234,7 @@ export default function WorshipPage() {
               ) : (
                 <a
                   key={p.id}
-                  href={p.platform_url}
+                  href={targetUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="card flex items-center justify-between gap-2 p-4 transition hover:border-primary"

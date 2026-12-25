@@ -491,6 +491,25 @@ router.get('/media-platforms/list', requireAdminRole('social_media_manager', 'an
   }
 });
 
+function normalizeExternalUrl(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return s;
+  if (s.startsWith('/') || /^(https?:\/\/|mailto:|tel:)/i.test(s)) return s;
+  return `https://${s}`;
+}
+
+async function syncSocialLinkForPlatform(platformName, url, isActive) {
+  if (!['youtube', 'facebook', 'instagram', 'twitter'].includes(platformName)) return;
+  const existing = await query('SELECT id FROM social_links WHERE platform_name = $1 LIMIT 1', [platformName]);
+  if (existing.rows[0]) {
+    await query('UPDATE social_links SET url = $1, is_active = $2 WHERE id = $3', [
+      url,
+      Boolean(isActive),
+      existing.rows[0].id
+    ]);
+  }
+}
+
 router.post(
   '/media-platforms/create',
   requireAdminRole('social_media_manager'),
@@ -504,13 +523,15 @@ router.post(
   handleValidation,
   async (req, res, next) => {
     try {
-      const { platform_name, platform_url, embed_code = '', metadata = {}, is_active = true } = req.body;
+      const { platform_name, embed_code = '', metadata = {}, is_active = true } = req.body;
+      const platform_url = normalizeExternalUrl(req.body.platform_url);
       const { rows } = await query(
         `INSERT INTO media_platforms (platform_name, platform_url, embed_code, metadata, is_active)
          VALUES ($1,$2,$3,$4,$5)
          RETURNING *`,
         [platform_name, platform_url, embed_code, JSON.stringify(metadata), Boolean(is_active)]
       );
+      await syncSocialLinkForPlatform(platform_name, platform_url, is_active).catch(() => {});
       await logAdminAction(req, 'create_media_platform', 'media_platform', rows[0].id, { platform_name });
       return res.status(201).json({ platform: rows[0] });
     } catch (err) {
@@ -524,20 +545,24 @@ router.put('/media-platforms/update/:id', requireAdminRole('social_media_manager
     const existing = await query('SELECT * FROM media_platforms WHERE id = $1', [req.params.id]);
     if (!existing.rows.length) return res.status(404).json({ error: 'Media platform not found' });
     const cur = existing.rows[0];
+    const nextName = req.body.platform_name ?? cur.platform_name;
+    const nextUrl = normalizeExternalUrl(req.body.platform_url ?? cur.platform_url);
+    const nextActive = req.body.is_active !== undefined ? Boolean(req.body.is_active) : cur.is_active;
     const { rows } = await query(
       `UPDATE media_platforms
        SET platform_name = $1, platform_url = $2, embed_code = $3, metadata = $4, is_active = $5
        WHERE id = $6
        RETURNING *`,
       [
-        req.body.platform_name ?? cur.platform_name,
-        req.body.platform_url ?? cur.platform_url,
+        nextName,
+        nextUrl,
         req.body.embed_code !== undefined ? req.body.embed_code : cur.embed_code,
         JSON.stringify(req.body.metadata !== undefined ? req.body.metadata : cur.metadata),
-        req.body.is_active !== undefined ? Boolean(req.body.is_active) : cur.is_active,
+        nextActive,
         req.params.id
       ]
     );
+    await syncSocialLinkForPlatform(nextName, nextUrl, nextActive).catch(() => {});
     await logAdminAction(req, 'update_media_platform', 'media_platform', rows[0].id, { platform_name: rows[0].platform_name });
     return res.json({ platform: rows[0] });
   } catch (err) {
@@ -1135,17 +1160,14 @@ function sanitizeSettings(rows) {
   const settings = {};
   for (const row of rows) {
     if (row.key === 'paystack' && row.value && typeof row.value === 'object') {
-      const storedSecret = row.value.secret_key || '';
-      const hasSecret = Boolean(storedSecret || env.paystackSecretKey);
+      const hasPublic = Boolean(row.value.public_key);
+      const hasSecret = Boolean(row.value.secret_key || env.paystackSecretKey);
       settings.paystack = {
         ...row.value,
+        public_key: '',
         secret_key: '',
-        has_secret_key: hasSecret,
-        secret_key_masked: storedSecret
-          ? `${storedSecret.slice(0, 7)}••••${storedSecret.slice(-4)}`
-          : env.paystackSecretKey
-            ? 'Configured via Render ENV'
-            : ''
+        has_public_key: hasPublic,
+        has_secret_key: hasSecret
       };
     } else {
       settings[row.key] = row.value;
@@ -1182,12 +1204,19 @@ router.put('/settings/update', requireAdminRole(), async (req, res, next) => {
       if (payload[key] && typeof payload[key] === 'object') {
         let valueToStore = { ...payload[key] };
         if (key === 'paystack') {
+          delete valueToStore.has_public_key;
           delete valueToStore.has_secret_key;
           delete valueToStore.secret_key_masked;
-          // Preserve existing stored secret_key if left blank
+          const existingRes = await query(`SELECT value FROM system_settings WHERE key = 'paystack'`);
+          const existingPaystack = existingRes.rows[0]?.value || {};
+          // Preserve existing stored keys if left blank
+          if (!valueToStore.public_key || !String(valueToStore.public_key).trim()) {
+            valueToStore.public_key = existingPaystack.public_key || '';
+          } else {
+            valueToStore.public_key = String(valueToStore.public_key).trim();
+          }
           if (!valueToStore.secret_key || !String(valueToStore.secret_key).trim()) {
-            const existingRes = await query(`SELECT value FROM system_settings WHERE key = 'paystack'`);
-            valueToStore.secret_key = existingRes.rows[0]?.value?.secret_key || '';
+            valueToStore.secret_key = existingPaystack.secret_key || '';
           } else {
             valueToStore.secret_key = String(valueToStore.secret_key).trim();
           }

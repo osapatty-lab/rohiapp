@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { Bookmark, CheckCircle2, Share2, Download, Calendar, Flame, Megaphone, ExternalLink, CalendarDays, MapPin, HeartHandshake } from 'lucide-react';
-import api from '../services/api';
+import api, { resolveMediaUrl, normalizeHref, isInternalRoute } from '../services/api';
+import Modal from '../components/common/Modal';
 import {
   fetchTodayDevotion,
   saveDevotion,
@@ -34,6 +35,7 @@ export default function HomePage() {
   const [shareOpen, setShareOpen] = useState(false);
   const [offlineSaved, setOfflineSaved] = useState(false);
   const [announcements, setAnnouncements] = useState([]);
+  const [selectedAnnouncement, setSelectedAnnouncement] = useState(null);
   const [upcomingEvents, setUpcomingEvents] = useState([]);
 
   useEffect(() => {
@@ -130,24 +132,33 @@ export default function HomePage() {
                   <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">{a.content}</p>
                 </div>
               </div>
-              {a.link_url &&
-                (a.link_url.startsWith('/') ? (
+              {a.link_url ? (
+                isInternalRoute(a.link_url) ? (
                   <Link
-                    to={a.link_url}
+                    to={normalizeHref(a.link_url)}
                     className="btn-secondary shrink-0 py-1.5 text-xs"
                   >
                     Learn more
                   </Link>
                 ) : (
                   <a
-                    href={a.link_url}
+                    href={normalizeHref(a.link_url)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn-secondary shrink-0 py-1.5 text-xs"
                   >
                     Learn more <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                   </a>
-                ))}
+                )
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setSelectedAnnouncement(a)}
+                  className="btn-secondary shrink-0 py-1.5 text-xs"
+                >
+                  View details
+                </button>
+              )}
             </div>
           ))}
         </section>
@@ -342,6 +353,26 @@ export default function HomePage() {
       </section>
 
       <ShareModal isOpen={shareOpen} onClose={() => setShareOpen(false)} devotion={today} />
+      <Modal
+        isOpen={Boolean(selectedAnnouncement)}
+        onClose={() => setSelectedAnnouncement(null)}
+        title={selectedAnnouncement?.title || 'Announcement'}
+      >
+        {selectedAnnouncement && (
+          <div className="space-y-3">
+            {selectedAnnouncement.image_url && (
+              <img
+                src={resolveMediaUrl(selectedAnnouncement.image_url)}
+                alt={selectedAnnouncement.title}
+                className="w-full max-h-56 rounded-xl object-cover"
+              />
+            )}
+            <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+              {selectedAnnouncement.content}
+            </p>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

@@ -36,7 +36,7 @@ async function getGivingSettings() {
   };
 }
 
-// GET /api/giving/config (public — NEVER exposes secret_key)
+// GET /api/giving/config (public — NEVER exposes Paystack keys or internal flags)
 router.get('/config', async (_req, res, next) => {
   try {
     const { paystack, currency } = await getGivingSettings();
@@ -44,9 +44,6 @@ router.get('/config', async (_req, res, next) => {
     const configured = Boolean(paystack.public_key && secretConfigured);
     return res.json({
       enabled: Boolean(paystack.enabled) && configured,
-      configured,
-      testMode: Boolean(paystack.test_mode),
-      publicKey: paystack.public_key || '',
       categories: Array.isArray(paystack.categories) && paystack.categories.length
         ? paystack.categories
         : DEFAULT_PAYSTACK.categories,
@@ -79,7 +76,7 @@ router.post(
 
       if (!paystack.enabled || !secretKey) {
         return res.status(503).json({
-          error: 'Online giving via Paystack is not yet activated by the church admin.'
+          error: 'Online giving is currently unavailable. Please try again later.'
         });
       }
 
@@ -125,7 +122,7 @@ router.post(
       if (!psRes.ok || !psData.status || !psData.data?.authorization_url) {
         await query(`UPDATE donations SET status = 'failed' WHERE reference = $1`, [reference]);
         return res.status(502).json({
-          error: psData.message || 'Could not initialize Paystack payment. Please verify your Paystack keys.'
+          error: psData.message || 'Unable to start payment right now. Please try again.'
         });
       }
 

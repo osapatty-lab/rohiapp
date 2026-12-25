@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { Plus, Pencil, Trash2, Eye, Upload, ExternalLink } from 'lucide-react';
-import api from '../../services/api';
+import api, { resolveMediaUrl, normalizeHref, isInternalRoute } from '../../services/api';
 import {
   createAnnouncement,
   updateAnnouncement,
@@ -156,7 +156,25 @@ export default function AdminAnnouncementsManager({ announcements = [], canEdit 
                 <input type="file" accept="image/*" className="hidden" onChange={(e) => handleImageUpload(e.target.files?.[0])} />
               </label>
             </div>
-            <input type="text" placeholder="Link URL (/community, /worship, or https://...)" value={form.link_url} onChange={(e) => setForm({ ...form, link_url: e.target.value })} className="input" />
+            <div className="space-y-1.5">
+              <input type="text" placeholder="Link URL (/events, /worship, or https://...)" value={form.link_url} onChange={(e) => setForm({ ...form, link_url: e.target.value })} className="input" />
+              <div className="flex flex-wrap gap-1.5">
+                {['/events', '/worship', '/community', '/bible', '/notes', '/give', '/about', '/history'].map((route) => (
+                  <button
+                    key={route}
+                    type="button"
+                    onClick={() => setForm({ ...form, link_url: route })}
+                    className={`rounded-full px-2 py-0.5 text-[11px] font-semibold transition ${
+                      form.link_url === route
+                        ? 'bg-primary text-white'
+                        : 'bg-slate-100 text-slate-600 hover:bg-primary/10 dark:bg-slate-800 dark:text-slate-300'
+                    }`}
+                  >
+                    {route}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
@@ -213,7 +231,7 @@ export default function AdminAnnouncementsManager({ announcements = [], canEdit 
           filtered.map((a) => (
             <div key={a.id} className="card flex flex-col gap-4 p-5 sm:flex-row sm:items-start">
               {a.image_url && (
-                <img src={a.image_url} alt={a.title} className="h-24 w-full rounded-xl object-cover sm:w-36 shrink-0" />
+                <img src={resolveMediaUrl(a.image_url)} alt={a.title} className="h-24 w-full rounded-xl object-cover sm:w-36 shrink-0" />
               )}
               <div className="flex-1 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
@@ -233,8 +251,13 @@ export default function AdminAnnouncementsManager({ announcements = [], canEdit 
                   {a.published_at && <span>Pub: {new Date(a.published_at).toLocaleDateString()}</span>}
                   {a.expires_at && <span>Exp: {new Date(a.expires_at).toLocaleDateString()}</span>}
                   {a.link_url && (
-                    <a href={a.link_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
-                      <ExternalLink className="h-3 w-3" /> Link
+                    <a
+                      href={normalizeHref(a.link_url)}
+                      target={isInternalRoute(a.link_url) ? undefined : '_blank'}
+                      rel={isInternalRoute(a.link_url) ? undefined : 'noopener noreferrer'}
+                      className="inline-flex items-center gap-1 text-primary hover:underline"
+                    >
+                      <ExternalLink className="h-3 w-3" /> {normalizeHref(a.link_url)}
                     </a>
                   )}
                 </div>
@@ -259,11 +282,11 @@ export default function AdminAnnouncementsManager({ announcements = [], canEdit 
         )}
       </div>
 
-      <Modal open={Boolean(previewItem)} onClose={() => setPreviewItem(null)} title="Announcement Preview">
+      <Modal isOpen={Boolean(previewItem)} onClose={() => setPreviewItem(null)} title="Announcement Preview">
         {previewItem && (
           <div className="space-y-3">
             {previewItem.image_url && (
-              <img src={previewItem.image_url} alt={previewItem.title} className="w-full max-h-56 rounded-xl object-cover" />
+              <img src={resolveMediaUrl(previewItem.image_url)} alt={previewItem.title} className="w-full max-h-56 rounded-xl object-cover" />
             )}
             <div className="flex items-center gap-2">
               <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${priorityColors[previewItem.priority_level] || priorityColors[3]}`}>
@@ -271,10 +294,15 @@ export default function AdminAnnouncementsManager({ announcements = [], canEdit 
               </span>
               <span className="text-xs uppercase text-slate-400">{previewItem.visibility}</span>
             </div>
-            <h3 className="text-lg font-extrabold">{previewItem.title || 'Untitled'}</h3>
-            <p className="text-sm text-slate-600 dark:text-slate-300">{previewItem.content}</p>
+            <h3 className="text-lg font-extrabold text-ink dark:text-white">{previewItem.title || 'Untitled'}</h3>
+            <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">{previewItem.content || 'No content added yet.'}</p>
             {previewItem.link_url && (
-              <a href={previewItem.link_url} target="_blank" rel="noreferrer" className="btn-primary text-xs">
+              <a
+                href={normalizeHref(previewItem.link_url)}
+                target={isInternalRoute(previewItem.link_url) ? undefined : '_blank'}
+                rel={isInternalRoute(previewItem.link_url) ? undefined : 'noopener noreferrer'}
+                className="btn-primary text-xs"
+              >
                 Open Link <ExternalLink className="h-3.5 w-3.5" />
               </a>
             )}

@@ -29,8 +29,8 @@ const DEFAULT_SETTINGS = {
     test_mode: true,
     public_key: '',
     secret_key: '',
+    has_public_key: false,
     has_secret_key: false,
-    secret_key_masked: '',
     categories: 'Tithe, Offering, Missions, Building Fund, Welfare',
     preset_amounts: '20, 50, 100, 200, 500'
   }
@@ -63,6 +63,7 @@ export default function AdminSystemConfig({ settings = {}, systemStatus }) {
       paystack: {
         ...DEFAULT_SETTINGS.paystack,
         ...ps,
+        public_key: '',
         secret_key: '',
         categories: Array.isArray(ps.categories) ? ps.categories.join(', ') : ps.categories || DEFAULT_SETTINGS.paystack.categories,
         preset_amounts: Array.isArray(ps.preset_amounts) ? ps.preset_amounts.join(', ') : ps.preset_amounts || DEFAULT_SETTINGS.paystack.preset_amounts
@@ -224,9 +225,14 @@ export default function AdminSystemConfig({ settings = {}, systemStatus }) {
         <div className="card p-5 space-y-4 lg:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-sm font-bold"><CreditCard className="h-4 w-4 text-primary" /> Paystack Giving Configuration (Offerings &amp; Donations)</h2>
-            <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${form.paystack.has_secret_key ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
-              {form.paystack.has_secret_key ? `Secret key saved (${form.paystack.secret_key_masked})` : 'Secret key not set yet'}
-            </span>
+            <div className="flex flex-wrap gap-1.5">
+              <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${form.paystack.has_public_key ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                {form.paystack.has_public_key ? 'Public key: Saved' : 'Public key: Missing'}
+              </span>
+              <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${form.paystack.has_secret_key ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                {form.paystack.has_secret_key ? 'Secret key: Saved' : 'Secret key: Missing'}
+              </span>
+            </div>
           </div>
           <div className="flex flex-wrap gap-6 text-sm">
             <label className="flex items-center gap-2">
@@ -235,17 +241,31 @@ export default function AdminSystemConfig({ settings = {}, systemStatus }) {
             </label>
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={Boolean(form.paystack.test_mode)} onChange={(e) => setForm({ ...form, paystack: { ...form.paystack, test_mode: e.target.checked } })} className="rounded text-primary" />
-              Test Mode (sandbox keys)
+              Test Mode
             </label>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 text-xs">
             <label className="space-y-1">
-              <span className="text-slate-500">Paystack Public Key (pk_test_... / pk_live_...)</span>
-              <input type="text" placeholder="pk_test_..." value={form.paystack.public_key} onChange={(e) => setForm({ ...form, paystack: { ...form.paystack, public_key: e.target.value } })} className="input" />
+              <span className="text-slate-500">Paystack Public Key (leave blank to keep saved key)</span>
+              <input
+                type="password"
+                autoComplete="new-password"
+                placeholder={form.paystack.has_public_key ? 'Saved securely — leave blank to keep' : 'Enter Paystack Public Key'}
+                value={form.paystack.public_key}
+                onChange={(e) => setForm({ ...form, paystack: { ...form.paystack, public_key: e.target.value } })}
+                className="input"
+              />
             </label>
             <label className="space-y-1">
-              <span className="text-slate-500">Paystack Secret Key (leave blank to keep existing)</span>
-              <input type="password" placeholder="sk_test_... (never exposed publicly)" value={form.paystack.secret_key} onChange={(e) => setForm({ ...form, paystack: { ...form.paystack, secret_key: e.target.value } })} className="input" />
+              <span className="text-slate-500">Paystack Secret Key (leave blank to keep saved key)</span>
+              <input
+                type="password"
+                autoComplete="new-password"
+                placeholder={form.paystack.has_secret_key ? 'Saved securely — leave blank to keep' : 'Enter Paystack Secret Key'}
+                value={form.paystack.secret_key}
+                onChange={(e) => setForm({ ...form, paystack: { ...form.paystack, secret_key: e.target.value } })}
+                className="input"
+              />
             </label>
             <label className="space-y-1">
               <span className="text-slate-500">Giving Categories (comma-separated)</span>

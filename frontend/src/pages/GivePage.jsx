@@ -158,10 +158,7 @@ export default function GivePage() {
       {!config?.enabled && (
         <div className="card flex items-start gap-2.5 border-l-4 border-l-accent p-4 text-xs text-slate-700 dark:text-slate-200">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-          <p>
-            Online giving via Paystack is ready to go once the church admin adds the Paystack Public &amp; Secret keys and enables giving in{' '}
-            <strong>Admin → System Config → Paystack Giving</strong>.
-          </p>
+          <p>Online giving is currently unavailable. Please check back shortly.</p>
         </div>
       )}
 
@@ -257,7 +254,7 @@ export default function GivePage() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
             <ShieldCheck className="h-4 w-4 text-primary" />
-            Secured by Paystack {config?.testMode ? '(Test Mode)' : ''}
+            Secured by Paystack
           </span>
           <button type="submit" disabled={submitting || !config?.enabled} className="btn-primary">
             {submitting ? 'Redirecting...' : `Give ${symbol}${Number(form.amount || 0).toFixed(2)} with Paystack`}

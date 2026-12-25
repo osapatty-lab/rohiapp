@@ -59,4 +59,35 @@ export function resolveMediaUrl(url) {
   return url;
 }
 
+const KNOWN_INTERNAL_PREFIXES = [
+  '/events',
+  '/worship',
+  '/community',
+  '/bible',
+  '/notes',
+  '/give',
+  '/about',
+  '/history',
+  '/devotions',
+  '/profile',
+  '/admin'
+];
+
+export function normalizeHref(url) {
+  const s = String(url || '').trim();
+  if (!s) return '';
+  if (s === '/service' || s === '/services' || s.startsWith('/service/') || s.startsWith('/services/')) {
+    return '/events';
+  }
+  if (s.startsWith('/')) return s;
+  if (/^(https?:\/\/|mailto:|tel:)/i.test(s)) return s;
+  return `https://${s}`;
+}
+
+export function isInternalRoute(url) {
+  const norm = normalizeHref(url);
+  if (!norm.startsWith('/')) return false;
+  return KNOWN_INTERNAL_PREFIXES.some((prefix) => norm === prefix || norm.startsWith(`${prefix}/`) || norm.startsWith(`${prefix}?`));
+}
+
 export default api;

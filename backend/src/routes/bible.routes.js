@@ -3,19 +3,38 @@ const express = require('express');
 const router = express.Router();
 
 const TRANSLATIONS = [
-  { code: 'kjv', label: 'KJV', name: 'King James Version', copyrighted: false },
-  { code: 'web', label: 'WEB', name: 'World English Bible (Modern)', copyrighted: false },
-  { code: 'asv', label: 'ASV', name: 'American Standard Version', copyrighted: false },
-  { code: 'bbe', label: 'BBE', name: 'Bible in Basic English', copyrighted: false },
-  { code: 'darby', label: 'DARBY', name: 'Darby Translation', copyrighted: false },
-  { code: 'ylt', label: 'YLT', name: "Young's Literal Translation", copyrighted: false },
-  { code: 'niv', label: 'NIV', name: 'New International Version', copyrighted: true, gatewayCode: 'NIV' },
-  { code: 'nkjv', label: 'NKJV', name: 'New King James Version', copyrighted: true, gatewayCode: 'NKJV' },
-  { code: 'esv', label: 'ESV', name: 'English Standard Version', copyrighted: true, gatewayCode: 'ESV' },
-  { code: 'nlt', label: 'NLT', name: 'New Living Translation', copyrighted: true, gatewayCode: 'NLT' }
+  { code: 'kjv', label: 'KJV', name: 'King James Version', source: 'bolls', apiCode: 'KJV' },
+  { code: 'nkjv', label: 'NKJV', name: 'New King James Version', source: 'bolls', apiCode: 'NKJV' },
+  { code: 'esv', label: 'ESV', name: 'English Standard Version', source: 'bolls', apiCode: 'ESV' },
+  { code: 'nlt', label: 'NLT', name: 'New Living Translation', source: 'bolls', apiCode: 'NLT' },
+  { code: 'amp', label: 'AMP', name: 'Amplified Bible', source: 'bolls', apiCode: 'AMP' },
+  { code: 'nasb', label: 'NASB', name: 'New American Standard Bible', source: 'bolls', apiCode: 'NASB' },
+  { code: 'msg', label: 'MSG', name: 'The Message', source: 'bolls', apiCode: 'MSG' },
+  { code: 'web', label: 'WEB', name: 'World English Bible', source: 'bolls', apiCode: 'WEB' },
+  { code: 'asv', label: 'ASV', name: 'American Standard Version', source: 'bible-api', apiCode: 'asv' },
+  { code: 'bbe', label: 'BBE', name: 'Bible in Basic English', source: 'bible-api', apiCode: 'bbe' }
 ];
 
-const CACHE_MAX = 200;
+const BOOKS = [
+  'Genesis', 'Exodus', 'Leviticus', 'Numbers', 'Deuteronomy', 'Joshua', 'Judges', 'Ruth',
+  '1 Samuel', '2 Samuel', '1 Kings', '2 Kings', '1 Chronicles', '2 Chronicles', 'Ezra',
+  'Nehemiah', 'Esther', 'Job', 'Psalms', 'Proverbs', 'Ecclesiastes', 'Song of Solomon',
+  'Isaiah', 'Jeremiah', 'Lamentations', 'Ezekiel', 'Daniel', 'Hosea', 'Joel', 'Amos',
+  'Obadiah', 'Jonah', 'Micah', 'Nahum', 'Habakkuk', 'Zephaniah', 'Haggai', 'Zechariah',
+  'Malachi', 'Matthew', 'Mark', 'Luke', 'John', 'Acts', 'Romans', '1 Corinthians',
+  '2 Corinthians', 'Galatians', 'Ephesians', 'Philippians', 'Colossians', '1 Thessalonians',
+  '2 Thessalonians', '1 Timothy', '2 Timothy', 'Titus', 'Philemon', 'Hebrews', 'James',
+  '1 Peter', '2 Peter', '1 John', '2 John', '3 John', 'Jude', 'Revelation'
+];
+
+const BOOK_NUM_MAP = new Map();
+BOOKS.forEach((name, idx) => {
+  BOOK_NUM_MAP.set(name.toLowerCase(), { num: idx + 1, name });
+});
+BOOK_NUM_MAP.set('psalm', { num: 19, name: 'Psalms' });
+BOOK_NUM_MAP.set('song of songs', { num: 22, name: 'Song of Solomon' });
+
+const CACHE_MAX = 250;
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 const passageCache = new Map();
 
@@ -37,67 +56,139 @@ function setCached(key, data) {
   passageCache.set(key, { at: Date.now(), data });
 }
 
+function cleanVerseText(raw) {
+  return String(raw || '')
+    .replace(/<S>.*?<\/S>/gi, '')
+    .replace(/<br\s*\/?>/gi, ' ')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function parseVerseFilter(versesParam) {
+  const raw = String(versesParam || '').trim();
+  if (!raw) return null;
+  const set = new Set();
+  for (const part of raw.split(',')) {
+    const m = part.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);
+    if (m) {
+      const start = parseInt(m[1], 10);
+      const end = m[2] ? parseInt(m[2], 10) : start;
+      for (let v = start; v <= Math.min(end, start + 200); v++) set.add(v);
+    }
+  }
+  return set.size ? set : null;
+}
+
+async function fetchFromBolls(apiCode, bookInfo, chapter) {
+  const url = `https://bolls.life/get-text/${encodeURIComponent(apiCode)}/${bookInfo.num}/${chapter}/`;
+  const res = await fetch(url, { headers: { Accept: 'application/json' } });
+  if (!res.ok) return null;
+  const arr = await res.json();
+  if (!Array.isArray(arr) || arr.length === 0) return null;
+
+  const verses = arr.map((v) => ({
+    book_name: bookInfo.name,
+    chapter,
+    verse: Number(v.verse),
+    text: cleanVerseText(v.text)
+  }));
+
+  // Guard against prohibited placeholder messages
+  if (verses[0]?.text && /prohibited me from using/i.test(verses[0].text)) {
+    return null;
+  }
+
+  return {
+    reference: `${bookInfo.name} ${chapter}`,
+    text: verses.map((v) => `${v.verse} ${v.text}`).join(' '),
+    verses
+  };
+}
+
+async function fetchFromBibleApi(apiCode, ref) {
+  const url = `https://bible-api.com/${encodeURIComponent(ref)}?translation=${encodeURIComponent(apiCode)}`;
+  const res = await fetch(url, { headers: { Accept: 'application/json' } });
+  if (!res.ok) return null;
+  const data = await res.json();
+  const verses = Array.isArray(data.verses)
+    ? data.verses.map((v) => ({
+        book_name: v.book_name,
+        chapter: v.chapter,
+        verse: v.verse,
+        text: cleanVerseText(v.text)
+      }))
+    : [];
+  if (!verses.length) return null;
+  return {
+    reference: data.reference || ref,
+    text: cleanVerseText(data.text),
+    verses
+  };
+}
+
 // GET /api/bible/translations
 router.get('/translations', (_req, res) => {
-  return res.json({ translations: TRANSLATIONS });
+  return res.json({
+    translations: TRANSLATIONS.map(({ code, label, name }) => ({
+      code,
+      label,
+      name,
+      copyrighted: false
+    }))
+  });
 });
 
 // GET /api/bible/passage?book=John&chapter=3&verses=&translation=kjv
 router.get('/passage', async (req, res, next) => {
   try {
-    const book = String(req.query.book || 'John').trim().slice(0, 40);
+    const rawBook = String(req.query.book || 'John').trim().slice(0, 40);
     const chapter = Math.max(1, parseInt(req.query.chapter, 10) || 1);
-    const verses = String(req.query.verses || '').trim().slice(0, 20);
+    const versesParam = String(req.query.verses || '').trim().slice(0, 30);
     const rawCode = String(req.query.translation || 'kjv').trim().toLowerCase();
 
     const meta = TRANSLATIONS.find((t) => t.code === rawCode) || TRANSLATIONS[0];
-    const ref = verses ? `${book} ${chapter}:${verses}` : `${book} ${chapter}`;
-    const apiTranslation = meta.copyrighted ? 'web' : meta.code;
-    const externalUrl = meta.copyrighted
-      ? `https://www.biblegateway.com/passage/?search=${encodeURIComponent(ref)}&version=${meta.gatewayCode}`
-      : null;
+    const bookInfo = BOOK_NUM_MAP.get(rawBook.toLowerCase()) || { num: 43, name: rawBook };
+    const ref = versesParam ? `${bookInfo.name} ${chapter}:${versesParam}` : `${bookInfo.name} ${chapter}`;
 
-    const cacheKey = `${apiTranslation}:${ref.toLowerCase()}`;
+    const cacheKey = `${meta.code}:${bookInfo.name.toLowerCase()}:${chapter}`;
     let payload = getCached(cacheKey);
 
     if (!payload) {
-      const apiRes = await fetch(
-        `https://bible-api.com/${encodeURIComponent(ref)}?translation=${encodeURIComponent(apiTranslation)}`,
-        { headers: { Accept: 'application/json' } }
-      );
-      if (!apiRes.ok) {
+      if (meta.source === 'bolls') {
+        payload = await fetchFromBolls(meta.apiCode, bookInfo, chapter).catch(() => null);
+      }
+      if (!payload) {
+        const fallbackCode = meta.source === 'bible-api' ? meta.apiCode : 'web';
+        payload = await fetchFromBibleApi(fallbackCode, `${bookInfo.name} ${chapter}`).catch(() => null);
+      }
+      if (!payload) {
         return res.status(404).json({
-          error: `Could not find passage "${ref}". Check the book and chapter number.`
+          error: `Could not load ${ref}. Please check the book and chapter number.`
         });
       }
-      const data = await apiRes.json();
-      payload = {
-        reference: data.reference || ref,
-        text: data.text || '',
-        verses: Array.isArray(data.verses)
-          ? data.verses.map((v) => ({
-              book_name: v.book_name,
-              chapter: v.chapter,
-              verse: v.verse,
-              text: String(v.text || '').trim()
-            }))
-          : []
-      };
       setCached(cacheKey, payload);
     }
 
+    const filterSet = parseVerseFilter(versesParam);
+    const finalVerses = filterSet
+      ? payload.verses.filter((v) => filterSet.has(Number(v.verse)))
+      : payload.verses;
+
     return res.json({
-      reference: payload.reference,
-      translation: meta.code.toUpperCase(),
+      reference: versesParam ? ref : payload.reference,
+      translation: meta.label,
       translationName: meta.name,
-      previewTranslation: meta.copyrighted ? 'WEB' : meta.code.toUpperCase(),
-      text: payload.text,
-      verses: payload.verses,
-      copyrighted: meta.copyrighted,
-      externalUrl,
-      notice: meta.copyrighted
-        ? `${meta.label} is a copyrighted translation. Showing the free World English Bible (WEB) in-app preview — tap "Read on BibleGateway" to view the full ${meta.label} text.`
-        : null
+      previewTranslation: meta.label,
+      text: filterSet ? finalVerses.map((v) => v.text).join(' ') : payload.text,
+      verses: finalVerses,
+      copyrighted: false,
+      externalUrl: null,
+      notice: null
     });
   } catch (err) {
     return next(err);

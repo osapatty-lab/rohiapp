@@ -55,14 +55,14 @@ describe('Phase 5 — Church Suite (Bible, Notes, Events, Church Info, Paystack 
     await pool.end();
   });
 
-  it('lists Bible translations including KJV, WEB, NIV, NKJV', async () => {
+  it('lists Bible translations including KJV, NKJV, ESV, NLT, AMP, NASB, MSG, WEB (all in-app)', async () => {
     const res = await reqJson('GET', '/api/bible/translations');
     assert.equal(res.status, 200);
     const codes = res.data.translations.map((t) => t.code);
-    assert.ok(codes.includes('kjv'));
-    assert.ok(codes.includes('web'));
-    assert.ok(codes.includes('niv'));
-    assert.ok(codes.includes('nkjv'));
+    for (const c of ['kjv', 'nkjv', 'esv', 'nlt', 'amp', 'nasb', 'msg', 'web']) {
+      assert.ok(codes.includes(c), `missing translation ${c}`);
+    }
+    assert.ok(res.data.translations.every((t) => t.copyrighted === false));
   });
 
   it('runs Sermon Notes CRUD scoped to authenticated user', async () => {
@@ -132,7 +132,7 @@ describe('Phase 5 — Church Suite (Bible, Notes, Events, Church Info, Paystack 
     assert.equal(remOff.status, 200);
   });
 
-  it('exposes church info and masks Paystack secret key safely', async () => {
+  it('exposes church info and masks BOTH Paystack keys safely', async () => {
     const info = await reqJson('GET', '/api/public/church-info');
     assert.equal(info.status, 200);
     assert.ok(info.data.church?.name);
@@ -140,11 +140,15 @@ describe('Phase 5 — Church Suite (Bible, Notes, Events, Church Info, Paystack 
 
     const givingCfg = await reqJson('GET', '/api/giving/config');
     assert.equal(givingCfg.status, 200);
+    assert.equal(givingCfg.data.publicKey, undefined);
     assert.equal(givingCfg.data.secret_key, undefined);
+    assert.equal(givingCfg.data.testMode, undefined);
     assert.equal(givingCfg.data.currency?.code, 'GHS');
 
     const adminSettings = await reqJson('GET', '/api/admin/settings', null, adminToken);
     assert.equal(adminSettings.status, 200);
+    assert.equal(adminSettings.data.settings.paystack?.public_key, '');
     assert.equal(adminSettings.data.settings.paystack?.secret_key, '');
+    assert.equal(adminSettings.data.settings.paystack?.secret_key_masked, undefined);
   });
 });

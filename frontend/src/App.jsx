@@ -67,6 +67,8 @@ export default function App() {
             <Route path="/bible" element={<BiblePage />} />
             <Route path="/notes" element={<NotesPage />} />
             <Route path="/events" element={<EventsPage />} />
+            <Route path="/service" element={<Navigate to="/events" replace />} />
+            <Route path="/services" element={<Navigate to="/events" replace />} />
             <Route path="/give" element={<GivePage />} />
             <Route path="/about" element={<AboutChurchPage />} />
             <Route

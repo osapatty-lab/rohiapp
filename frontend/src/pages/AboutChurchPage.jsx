@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { MapPin, Phone, Mail, Clock, ExternalLink, MessageCircle, Globe, Church, Loader2 } from 'lucide-react';
-import api from '../services/api';
+import api, { normalizeHref } from '../services/api';
 
 export default function AboutChurchPage() {
   const [church, setChurch] = useState(null);
@@ -154,7 +154,7 @@ export default function AboutChurchPage() {
                 {socialLinks.map((s) => (
                   <a
                     key={s.id}
-                    href={s.url}
+                    href={normalizeHref(s.url)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn-secondary py-1.5 text-xs capitalize"

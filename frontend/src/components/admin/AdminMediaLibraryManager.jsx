@@ -9,12 +9,12 @@ import {
 } from '../../store/slices/adminSlice';
 import { addToast } from '../../store/slices/uiSlice';
 
-const STYLES = ['Smooth Jazz', 'Lo-Fi Worship', 'Acoustic', 'Contemporary', 'Gospel', 'Hymns'];
+const STYLES = ['Local', 'Contemporary', 'Gospel', 'Jazz', 'Afro Gospel', 'Sermon'];
 
 const emptyForm = {
   title: '',
   artist: '',
-  worship_style: 'Smooth Jazz',
+  worship_style: 'Gospel',
   duration_seconds: 0,
   audio_url: '',
   video_url: '',
@@ -96,7 +96,7 @@ export default function AdminMediaLibraryManager({ songs = [], canEdit = true })
     setForm({
       title: s.title || '',
       artist: s.artist || '',
-      worship_style: s.worship_style || 'Smooth Jazz',
+      worship_style: s.worship_style || 'Gospel',
       duration_seconds: s.duration_seconds || 0,
       audio_url: s.audio_url || '',
       video_url: s.video_url || '',
