@@ -17,7 +17,11 @@ module.exports = (_env, argv) => {
     },
     optimization: {
       // Workaround: Webpack 5.114.1 default minimizer silently breaks entry execution in production
-      minimize: false
+      minimize: false,
+      runtimeChunk: 'single',
+      splitChunks: {
+        chunks: 'all'
+      }
     },
     resolve: {
       extensions: ['.js', '.jsx']
@@ -50,7 +54,8 @@ module.exports = (_env, argv) => {
           { from: 'public/rohi-logo.png', to: 'rohi-logo.png' },
           { from: 'public/manifest.json', to: 'manifest.json' },
           { from: 'public/_redirects', to: '_redirects' },
-          { from: 'public/_headers', to: '_headers' }
+          { from: 'public/_headers', to: '_headers' },
+          { from: 'public/media', to: 'media', noErrorOnMissing: true }
         ]
       }),
       new webpack.DefinePlugin({

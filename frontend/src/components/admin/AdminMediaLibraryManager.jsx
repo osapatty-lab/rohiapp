@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { Music, Video, Upload, Plus, Pencil, Trash2 } from 'lucide-react';
-import api, { resolveMediaUrl } from '../../services/api';
+import api, { resolveMediaUrl, getYouTubeEmbedUrl } from '../../services/api';
 import {
   createAdminWorshipSong,
   updateAdminWorshipSong,
@@ -168,12 +168,12 @@ export default function AdminMediaLibraryManager({ songs = [], canEdit = true })
             <div className="space-y-1.5">
               <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
                 <Music className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                Music / Audio File (MP3, WAV, OGG — max 50 MB)
+                Audio File or Direct Link (MP3, WAV, OGG, or URL)
               </label>
               <div className="flex gap-2">
                 <input
                   type="text"
-                  placeholder="Audio URL or upload file"
+                  placeholder="Paste audio URL (https://...) or upload file"
                   value={form.audio_url}
                   onChange={(e) => setForm({ ...form, audio_url: e.target.value })}
                   className="input"
@@ -194,12 +194,12 @@ export default function AdminMediaLibraryManager({ songs = [], canEdit = true })
             <div className="space-y-1.5">
               <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
                 <Video className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-                Video File (MP4, WebM — max 50 MB)
+                Video File or Link (MP4, WebM, or YouTube URL)
               </label>
               <div className="flex gap-2">
                 <input
                   type="text"
-                  placeholder="Video URL or upload file"
+                  placeholder="Paste MP4 or YouTube link, or upload file"
                   value={form.video_url}
                   onChange={(e) => setForm({ ...form, video_url: e.target.value })}
                   className="input"
@@ -253,9 +253,17 @@ export default function AdminMediaLibraryManager({ songs = [], canEdit = true })
               {form.audio_url && (
                 <audio controls preload="metadata" src={resolveMediaUrl(form.audio_url)} className="w-full" />
               )}
-              {form.video_url && (
-                <video controls preload="metadata" src={resolveMediaUrl(form.video_url)} className="aspect-video w-full rounded-lg bg-slate-950" />
-              )}
+              {form.video_url &&
+                (getYouTubeEmbedUrl(form.video_url) ? (
+                  <iframe
+                    src={getYouTubeEmbedUrl(form.video_url)}
+                    title="Video preview"
+                    className="aspect-video w-full rounded-lg border-0 bg-slate-950"
+                    allowFullScreen
+                  />
+                ) : (
+                  <video controls preload="metadata" src={resolveMediaUrl(form.video_url)} className="aspect-video w-full rounded-lg bg-slate-950" />
+                ))}
             </div>
           )}
 
@@ -304,9 +312,18 @@ export default function AdminMediaLibraryManager({ songs = [], canEdit = true })
             {s.audio_url && (
               <audio controls preload="none" src={resolveMediaUrl(s.audio_url)} className="w-full h-9" />
             )}
-            {s.video_url && (
-              <video controls preload="metadata" src={resolveMediaUrl(s.video_url)} className="aspect-video w-full rounded-lg bg-slate-950" />
-            )}
+            {s.video_url &&
+              (getYouTubeEmbedUrl(s.video_url) ? (
+                <iframe
+                  src={getYouTubeEmbedUrl(s.video_url)}
+                  title={s.title}
+                  loading="lazy"
+                  className="aspect-video w-full rounded-lg border-0 bg-slate-950"
+                  allowFullScreen
+                />
+              ) : (
+                <video controls preload="metadata" src={resolveMediaUrl(s.video_url)} className="aspect-video w-full rounded-lg bg-slate-950" />
+              ))}
             {canEdit && (
               <div className="flex justify-end gap-1.5 border-t border-slate-100 pt-2 dark:border-darkborder">
                 <button type="button" onClick={() => handleEdit(s)} className="btn-secondary py-1 px-2 text-xs" aria-label={`Edit ${s.title}`}>

@@ -4,6 +4,7 @@ const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
 const cookieParser = require('cookie-parser');
+const compression = require('compression');
 
 const env = require('./config/env');
 const { apiLimiter } = require('./middleware/rateLimiter');
@@ -51,6 +52,7 @@ app.use(
     credentials: true
   })
 );
+app.use(compression());
 app.use(morgan(env.nodeEnv === 'production' ? 'combined' : 'dev'));
 app.use(cookieParser());
 app.use(express.json({ limit: '2mb' }));

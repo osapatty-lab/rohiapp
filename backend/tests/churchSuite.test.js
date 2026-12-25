@@ -151,4 +151,36 @@ describe('Phase 5 — Church Suite (Bible, Notes, Events, Church Info, Paystack 
     assert.equal(adminSettings.data.settings.paystack?.secret_key, '');
     assert.equal(adminSettings.data.settings.paystack?.secret_key_masked, undefined);
   });
+
+  it('supports Admin Community Groups CRUD and auto-fetched media shape', async () => {
+    const created = await reqJson(
+      'POST',
+      '/api/admin/groups/create',
+      { name: 'E2E Test Group', description: 'Automated CRUD test', category: 'Prayer' },
+      adminToken
+    );
+    assert.equal(created.status, 201);
+    const gid = created.data.group.id;
+
+    const list = await reqJson('GET', '/api/admin/groups/list', null, adminToken);
+    assert.equal(list.status, 200);
+    assert.ok(list.data.groups.some((g) => g.id === gid));
+
+    const upd = await reqJson(
+      'PUT',
+      `/api/admin/groups/update/${gid}`,
+      { name: 'E2E Test Group Updated' },
+      adminToken
+    );
+    assert.equal(upd.status, 200);
+    assert.equal(upd.data.group.name, 'E2E Test Group Updated');
+
+    const del = await reqJson('DELETE', `/api/admin/groups/delete/${gid}`, null, adminToken);
+    assert.equal(del.status, 200);
+
+    const media = await reqJson('GET', '/api/public/media');
+    assert.equal(media.status, 200);
+    assert.ok(Array.isArray(media.data.autoPodcasts));
+    assert.ok(Array.isArray(media.data.autoVideos));
+  });
 });

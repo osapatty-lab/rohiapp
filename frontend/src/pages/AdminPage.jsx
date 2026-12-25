@@ -24,6 +24,7 @@ import {
   fetchSocialLinks,
   fetchAdminWorshipSongs,
   fetchAdminEvents,
+  fetchAdminGroups,
   fetchAdminDonations,
   fetchAdminUsers,
   fetchAdminReports
@@ -34,6 +35,7 @@ import AdminAnnouncementsManager from '../components/admin/AdminAnnouncementsMan
 import AdminSocialMediaManager from '../components/admin/AdminSocialMediaManager';
 import AdminMediaLibraryManager from '../components/admin/AdminMediaLibraryManager';
 import AdminEventsManager from '../components/admin/AdminEventsManager';
+import AdminGroupsManager from '../components/admin/AdminGroupsManager';
 import AdminDonationsManager from '../components/admin/AdminDonationsManager';
 import AdminUsersManager from '../components/admin/AdminUsersManager';
 import AdminSystemConfig from '../components/admin/AdminSystemConfig';
@@ -53,6 +55,7 @@ export default function AdminPage() {
     socialLinks,
     worshipSongs,
     churchEvents,
+    groups,
     donations,
     donationsSummary,
     users,
@@ -70,6 +73,7 @@ export default function AdminPage() {
       list.push({ id: 'devotionals', label: 'Devotionals', icon: FileText });
       list.push({ id: 'announcements', label: 'Announcements', icon: Megaphone });
       list.push({ id: 'events', label: 'Events', icon: CalendarDays });
+      list.push({ id: 'groups', label: 'Groups', icon: Users });
     }
     if (canManageSocial || role === 'analytics_viewer') {
       list.push({ id: 'social', label: 'Social & Podcasts', icon: Radio });
@@ -98,6 +102,7 @@ export default function AdminPage() {
       dispatch(fetchAdminDevotions());
       dispatch(fetchAnnouncements());
       dispatch(fetchAdminEvents());
+      dispatch(fetchAdminGroups());
       dispatch(fetchAdminReports());
     }
     if (canManageSocial || role === 'analytics_viewer') {
@@ -160,6 +165,9 @@ export default function AdminPage() {
       )}
       {tab === 'events' && (
         <AdminEventsManager events={churchEvents} canEdit={canManageContent} />
+      )}
+      {tab === 'groups' && (
+        <AdminGroupsManager groups={groups} canEdit={canManageContent} />
       )}
       {tab === 'social' && (
         <AdminSocialMediaManager

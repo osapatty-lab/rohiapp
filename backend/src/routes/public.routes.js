@@ -1,6 +1,7 @@
 const express = require('express');
 const { query } = require('../config/db');
 const { optionalAuth } = require('../middleware/auth');
+const { getAutoFetchedMedia } = require('../services/mediaFeedService');
 
 const router = express.Router();
 
@@ -19,6 +20,7 @@ router.get('/announcements', optionalAuth, async (req, res, next) => {
        ORDER BY priority_level DESC, COALESCE(published_at, created_at) DESC
        LIMIT 20`
     );
+    res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
     return res.json({ announcements: rows });
   } catch (err) {
     return next(err);
@@ -28,7 +30,7 @@ router.get('/announcements', optionalAuth, async (req, res, next) => {
 // GET /api/public/media
 router.get('/media', async (_req, res, next) => {
   try {
-    const [platformsRes, episodesRes] = await Promise.all([
+    const [platformsRes, episodesRes, autoMedia] = await Promise.all([
       query(
         `SELECT id, platform_name, platform_url, embed_code, metadata
          FROM media_platforms
@@ -43,11 +45,15 @@ router.get('/media', async (_req, res, next) => {
            AND (publish_date IS NULL OR publish_date <= NOW())
          ORDER BY COALESCE(publish_date, created_at) DESC
          LIMIT 30`
-      )
+      ),
+      getAutoFetchedMedia(false).catch(() => ({ autoPodcasts: [], autoVideos: [] }))
     ]);
+    res.set('Cache-Control', 'public, max-age=120, stale-while-revalidate=600');
     return res.json({
       platforms: platformsRes.rows,
-      episodes: episodesRes.rows
+      episodes: episodesRes.rows,
+      autoPodcasts: autoMedia.autoPodcasts || [],
+      autoVideos: autoMedia.autoVideos || []
     });
   } catch (err) {
     return next(err);
@@ -63,6 +69,7 @@ router.get('/social-links', async (_req, res, next) => {
        WHERE is_active = TRUE
        ORDER BY display_order ASC, id ASC`
     );
+    res.set('Cache-Control', 'public, max-age=120, stale-while-revalidate=300');
     return res.json({ links: rows });
   } catch (err) {
     return next(err);
@@ -77,6 +84,7 @@ router.get('/branding', async (_req, res, next) => {
     );
     const settings = {};
     for (const row of rows) settings[row.key] = row.value;
+    res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
     return res.json({
       branding: settings.branding || {
         app_name: 'RohiApp',
@@ -111,6 +119,7 @@ router.get('/church-info', async (_req, res, next) => {
       )
     ]);
 
+    res.set('Cache-Control', 'public, max-age=120, stale-while-revalidate=300');
     return res.json({
       church: infoRes.rows[0]?.value || {
         name: 'Rohi Fellowship Church',

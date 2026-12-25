@@ -392,6 +392,43 @@ export const fetchAdminDonations = createAsyncThunk('admin/donations', async (_,
   }
 });
 
+// Community Groups (Admin CRUD)
+export const fetchAdminGroups = createAsyncThunk('admin/groups', async (_, { rejectWithValue }) => {
+  try {
+    const res = await api.get('/admin/groups/list');
+    return res.data.groups;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to load community groups'));
+  }
+});
+
+export const createAdminGroup = createAsyncThunk('admin/createGroup', async (payload, { rejectWithValue }) => {
+  try {
+    const res = await api.post('/admin/groups/create', payload);
+    return res.data.group;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to create group'));
+  }
+});
+
+export const updateAdminGroup = createAsyncThunk('admin/updateGroup', async ({ id, data }, { rejectWithValue }) => {
+  try {
+    const res = await api.put(`/admin/groups/update/${id}`, data);
+    return res.data.group;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to update group'));
+  }
+});
+
+export const deleteAdminGroup = createAsyncThunk('admin/deleteGroup', async (id, { rejectWithValue }) => {
+  try {
+    await api.delete(`/admin/groups/delete/${id}`);
+    return id;
+  } catch (err) {
+    return rejectWithValue(errMsg(err, 'Failed to delete group'));
+  }
+});
+
 const adminSlice = createSlice({
   name: 'admin',
   initialState: {
@@ -408,6 +445,7 @@ const adminSlice = createSlice({
     churchEvents: [],
     donations: [],
     donationsSummary: null,
+    groups: [],
     users: [],
     reports: [],
     loading: false
@@ -564,6 +602,20 @@ const adminSlice = createSlice({
       .addCase(fetchAdminDonations.fulfilled, (state, action) => {
         state.donations = action.payload.donations || [];
         state.donationsSummary = action.payload.summary || null;
+      })
+      // Community Groups
+      .addCase(fetchAdminGroups.fulfilled, (state, action) => {
+        state.groups = action.payload || [];
+      })
+      .addCase(createAdminGroup.fulfilled, (state, action) => {
+        state.groups.unshift(action.payload);
+      })
+      .addCase(updateAdminGroup.fulfilled, (state, action) => {
+        const idx = state.groups.findIndex((g) => g.id === action.payload.id);
+        if (idx !== -1) state.groups[idx] = { ...state.groups[idx], ...action.payload };
+      })
+      .addCase(deleteAdminGroup.fulfilled, (state, action) => {
+        state.groups = state.groups.filter((g) => g.id !== action.payload);
       });
   }
 });

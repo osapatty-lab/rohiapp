@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { Music, Sparkles, Radio, ExternalLink } from 'lucide-react';
-import api, { resolveMediaUrl, normalizeHref, isInternalRoute } from '../services/api';
+import { Music, Sparkles, Radio, ExternalLink, Video, Play, Headphones } from 'lucide-react';
+import api, { resolveMediaUrl, normalizeHref, isInternalRoute, getYouTubeEmbedUrl } from '../services/api';
 import { fetchWorshipSongs, fetchPlaylists, addSongToPlaylist } from '../store/slices/worshipSlice';
 import { addToast } from '../store/slices/uiSlice';
 import { getOfflineSongs, saveSongOffline, removeSongOffline } from '../services/offlineStorage';
@@ -17,8 +17,14 @@ export default function WorshipPage() {
   const { songs, recommended, playlists } = useSelector((state) => state.worship);
   const [style, setStyle] = useState('All');
   const [currentSong, setCurrentSong] = useState(null);
+  const [activeYouTubeId, setActiveYouTubeId] = useState(null);
   const [offlineIds, setOfflineIds] = useState([]);
-  const [media, setMedia] = useState({ platforms: [], episodes: [] });
+  const [media, setMedia] = useState({
+    platforms: [],
+    episodes: [],
+    autoPodcasts: [],
+    autoVideos: []
+  });
   const audioRef = useRef(null);
 
   useEffect(() => {
@@ -33,7 +39,9 @@ export default function WorshipPage() {
       .then((res) =>
         setMedia({
           platforms: Array.isArray(res.data?.platforms) ? res.data.platforms : [],
-          episodes: Array.isArray(res.data?.episodes) ? res.data.episodes : []
+          episodes: Array.isArray(res.data?.episodes) ? res.data.episodes : [],
+          autoPodcasts: Array.isArray(res.data?.autoPodcasts) ? res.data.autoPodcasts : [],
+          autoVideos: Array.isArray(res.data?.autoVideos) ? res.data.autoVideos : []
         })
       )
       .catch(() => {});
@@ -68,29 +76,31 @@ export default function WorshipPage() {
     dispatch(addToast({ type: 'success', message: `Added "${song.title}" to playlist.` }));
   };
 
+  const currentYtEmbed = getYouTubeEmbedUrl(currentSong?.video_url);
+
   return (
     <div className="space-y-6 animate-fade-in-up">
       <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-extrabold text-ink dark:text-white">
             <Music className="h-6 w-6 text-primary" aria-hidden="true" />
-            Worship Library
+            Worship &amp; Sermons
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Listen to uplifting music and sermons, save tracks for offline listening, and build playlists.
+            Listen to uplifting music, audio sermons, and videos — save tracks offline and build playlists.
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar md:flex-wrap">
           {STYLES.map((s) => (
             <button
               key={s}
               type="button"
               onClick={() => setStyle(s)}
-              className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+              className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
                 style === s
                   ? 'bg-primary text-white'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:border-primary dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300'
+                  : 'border border-slate-200 bg-white text-slate-600 hover:border-primary dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300'
               }`}
             >
               {s}
@@ -103,9 +113,9 @@ export default function WorshipPage() {
       {currentSong && (
         <div className="card space-y-3 border-primary/40 bg-primary/5 p-4">
           <div className="flex flex-col items-center gap-3 sm:flex-row">
-            <div className="flex-1">
+            <div className="min-w-0 flex-1">
               <p className="text-xs font-bold uppercase text-primary">Now Playing</p>
-              <p className="text-sm font-bold text-ink dark:text-white">
+              <p className="truncate text-sm font-bold text-ink dark:text-white">
                 {currentSong.title} &middot; <span className="font-normal text-slate-500">{currentSong.artist}</span>
               </p>
             </div>
@@ -113,15 +123,27 @@ export default function WorshipPage() {
               <audio ref={audioRef} controls src={resolveMediaUrl(currentSong.audio_url)} className="w-full sm:w-80" />
             )}
           </div>
-          {currentSong.video_url && (
-            <video
-              controls
-              preload="metadata"
-              src={resolveMediaUrl(currentSong.video_url)}
-              className="aspect-video w-full max-w-xl rounded-xl bg-slate-950"
-              aria-label={`Video for ${currentSong.title}`}
-            />
-          )}
+          {currentSong.video_url &&
+            (currentYtEmbed ? (
+              <div className="aspect-video w-full max-w-2xl overflow-hidden rounded-xl bg-slate-950">
+                <iframe
+                  src={currentYtEmbed}
+                  title={`Video for ${currentSong.title}`}
+                  className="h-full w-full border-0"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                />
+              </div>
+            ) : (
+              <video
+                controls
+                playsInline
+                preload="metadata"
+                src={resolveMediaUrl(currentSong.video_url)}
+                className="aspect-video w-full max-w-2xl rounded-xl bg-slate-950"
+                aria-label={`Video for ${currentSong.title}`}
+              />
+            ))}
         </div>
       )}
 
@@ -149,10 +171,10 @@ export default function WorshipPage() {
         </section>
       )}
 
-      {/* All Songs */}
+      {/* All Songs & Custom Media */}
       <section className="space-y-3">
         <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500">
-          {style === 'All' ? 'All Worship Songs' : `${style} Tracks`}
+          {style === 'All' ? 'All Worship Music & Videos' : `${style} Tracks`}
         </h2>
         <div className="grid gap-4 md:grid-cols-2">
           {songs.map((song) => (
@@ -170,14 +192,118 @@ export default function WorshipPage() {
         </div>
       </section>
 
+      {/* Auto-Fetched YouTube Video Sermons & Worship */}
+      {media.autoVideos.length > 0 && (
+        <section className="space-y-3" aria-label="Video sermons from YouTube">
+          <h2 className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-wider text-accent">
+            <Video className="h-4 w-4" aria-hidden="true" />
+            Latest Video Sermons (YouTube)
+          </h2>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {media.autoVideos.slice(0, 6).map((vid) => {
+              const isPlaying = activeYouTubeId === vid.videoId;
+              return (
+                <article key={vid.id} className="card overflow-hidden flex flex-col">
+                  <div className="relative aspect-video w-full bg-slate-950">
+                    {isPlaying ? (
+                      <iframe
+                        src={`${vid.embedUrl}?autoplay=1`}
+                        title={vid.title}
+                        className="h-full w-full border-0"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowFullScreen
+                      />
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setActiveYouTubeId(vid.videoId)}
+                        className="group relative h-full w-full text-left"
+                        aria-label={`Play video: ${vid.title}`}
+                      >
+                        <img
+                          src={vid.thumbnail}
+                          alt={vid.title}
+                          loading="lazy"
+                          decoding="async"
+                          className="h-full w-full object-cover transition group-hover:scale-105"
+                        />
+                        <span className="absolute inset-0 flex items-center justify-center bg-black/30 transition group-hover:bg-black/40">
+                          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-primary text-white shadow-lg">
+                            <Play className="h-5 w-5 fill-white ml-0.5" aria-hidden="true" />
+                          </span>
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex flex-1 flex-col justify-between gap-2 p-3.5">
+                    <h3 className="line-clamp-2 text-sm font-bold text-ink dark:text-white">{vid.title}</h3>
+                    <div className="flex items-center justify-between text-[11px] text-slate-400">
+                      <span>{vid.publishedAt ? new Date(vid.publishedAt).toLocaleDateString() : vid.channelTitle}</span>
+                      <a
+                        href={vid.watchUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                      >
+                        YouTube <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                      </a>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Auto-Fetched Podcast Audio Sermons */}
+      {media.autoPodcasts.length > 0 && (
+        <section className="space-y-3" aria-label="Audio sermons from podcast">
+          <h2 className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-wider text-primary">
+            <Headphones className="h-4 w-4" aria-hidden="true" />
+            Audio Sermons (Podcast)
+          </h2>
+          <div className="grid gap-4 md:grid-cols-2">
+            {media.autoPodcasts.slice(0, 6).map((ep) => (
+              <div key={ep.id} className="card space-y-3 p-4">
+                <div className="flex items-start gap-3">
+                  {ep.artworkUrl && (
+                    <img
+                      src={ep.artworkUrl}
+                      alt={ep.title}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-16 w-16 shrink-0 rounded-xl object-cover"
+                    />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <h3 className="line-clamp-2 text-sm font-bold text-ink dark:text-white">{ep.title}</h3>
+                    <p className="mt-0.5 text-[11px] text-slate-400">
+                      {ep.publishedAt ? new Date(ep.publishedAt).toLocaleDateString() : ep.showTitle}
+                      {ep.duration ? ` · ${ep.duration}` : ''}
+                    </p>
+                    {ep.description && (
+                      <p className="mt-1 line-clamp-2 text-xs text-slate-500 dark:text-slate-400">{ep.description}</p>
+                    )}
+                  </div>
+                </div>
+                <audio controls preload="none" className="w-full" aria-label={`Audio sermon ${ep.title}`}>
+                  <source src={ep.audioUrl} type="audio/mpeg" />
+                </audio>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       <PlaylistManager />
 
-      {/* Published Podcast Episodes */}
+      {/* Custom Published Podcast Episodes (Admin-added) */}
       {media.episodes.length > 0 && (
-        <section className="space-y-3" aria-label="Podcast episodes">
+        <section className="space-y-3" aria-label="Custom podcast episodes">
           <h2 className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-wider text-primary">
             <Radio className="h-4 w-4" aria-hidden="true" />
-            Podcast Episodes
+            Featured Episodes
           </h2>
           <div className="grid gap-4 md:grid-cols-2">
             {media.episodes.map((ep) => (
@@ -185,17 +311,19 @@ export default function WorshipPage() {
                 <div className="flex items-start gap-3">
                   {ep.cover_image_url && (
                     <img
-                      src={ep.cover_image_url}
+                      src={resolveMediaUrl(ep.cover_image_url)}
                       alt={ep.title}
-                      className="h-14 w-14 rounded-xl object-cover shrink-0"
+                      loading="lazy"
+                      decoding="async"
+                      className="h-14 w-14 shrink-0 rounded-xl object-cover"
                     />
                   )}
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <h3 className="text-sm font-bold text-ink dark:text-white">{ep.title}</h3>
                     <p className="mt-0.5 text-xs text-slate-500">{ep.description}</p>
                   </div>
                 </div>
-                <audio controls preload="metadata" className="w-full" aria-label={`Podcast episode ${ep.title}`}>
+                <audio controls preload="none" className="w-full" aria-label={`Podcast episode ${ep.title}`}>
                   <source src={resolveMediaUrl(ep.audio_file_url)} type="audio/mpeg" />
                 </audio>
               </div>
@@ -216,7 +344,7 @@ export default function WorshipPage() {
               const isInternal = isInternalRoute(targetUrl);
               const content = (
                 <>
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-xs font-bold uppercase text-primary">{p.platform_name}</p>
                     <p className="truncate text-xs text-slate-500">{p.metadata?.title || 'Open channel'}</p>
                   </div>

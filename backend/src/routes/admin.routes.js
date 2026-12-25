@@ -17,6 +17,7 @@ const { uploadMedia } = require('../middleware/upload');
 const { logAdminAction } = require('../services/auditService');
 const { sendPasswordResetEmail } = require('../services/emailService');
 const { uploadFileToStorage, isSupabaseStorageConfigured } = require('../services/storageService');
+const { clearMediaFeedCache, getAutoFetchedMedia } = require('../services/mediaFeedService');
 const env = require('../config/env');
 
 const router = express.Router();
@@ -532,6 +533,7 @@ router.post(
         [platform_name, platform_url, embed_code, JSON.stringify(metadata), Boolean(is_active)]
       );
       await syncSocialLinkForPlatform(platform_name, platform_url, is_active).catch(() => {});
+      clearMediaFeedCache();
       await logAdminAction(req, 'create_media_platform', 'media_platform', rows[0].id, { platform_name });
       return res.status(201).json({ platform: rows[0] });
     } catch (err) {
@@ -563,6 +565,7 @@ router.put('/media-platforms/update/:id', requireAdminRole('social_media_manager
       ]
     );
     await syncSocialLinkForPlatform(nextName, nextUrl, nextActive).catch(() => {});
+    clearMediaFeedCache();
     await logAdminAction(req, 'update_media_platform', 'media_platform', rows[0].id, { platform_name: rows[0].platform_name });
     return res.json({ platform: rows[0] });
   } catch (err) {
@@ -574,8 +577,27 @@ router.delete('/media-platforms/delete/:id', requireAdminRole('social_media_mana
   try {
     const { rows } = await query('DELETE FROM media_platforms WHERE id = $1 RETURNING id, platform_name', [req.params.id]);
     if (!rows.length) return res.status(404).json({ error: 'Media platform not found' });
+    clearMediaFeedCache();
     await logAdminAction(req, 'delete_media_platform', 'media_platform', rows[0].id, { platform_name: rows[0].platform_name });
     return res.json({ deleted: true, id: rows[0].id });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/media-platforms/sync', requireAdminRole('social_media_manager'), async (req, res, next) => {
+  try {
+    clearMediaFeedCache();
+    const data = await getAutoFetchedMedia(true);
+    await logAdminAction(req, 'sync_media_feeds', 'media_platform', 'all', {
+      podcasts: data.autoPodcasts.length,
+      videos: data.autoVideos.length
+    });
+    return res.json({
+      synced: true,
+      podcastCount: data.autoPodcasts.length,
+      videoCount: data.autoVideos.length
+    });
   } catch (err) {
     return next(err);
   }
@@ -1541,6 +1563,97 @@ router.get('/donations', async (_req, res, next) => {
         currency: currencyRes.rows[0]?.value || { code: 'GHS', symbol: '₵', locale: 'en-GH', label: 'Ghanaian Cedi' }
       }
     });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// ============================================================
+// COMMUNITY GROUPS (Admin CRUD)
+// ============================================================
+router.get('/groups/list', async (_req, res, next) => {
+  try {
+    const { rows } = await query(
+      `SELECT g.id, g.name, g.description, g.category, g.created_by, g.created_at,
+              u.username AS creator_username,
+              (SELECT COUNT(*)::int FROM group_members gm WHERE gm.group_id = g.id) AS member_count,
+              (SELECT COUNT(*)::int FROM group_messages msg WHERE msg.group_id = g.id) AS message_count
+       FROM prayer_groups g
+       LEFT JOIN users u ON u.id = g.created_by
+       ORDER BY g.created_at DESC`
+    );
+    return res.json({ groups: rows });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post(
+  '/groups/create',
+  requireAdminRole('content_manager'),
+  [
+    body('name').trim().isLength({ min: 2, max: 120 }),
+    body('description').optional().isString(),
+    body('category').optional().isString()
+  ],
+  handleValidation,
+  async (req, res, next) => {
+    try {
+      const { name, description = '', category = 'General' } = req.body;
+      const { rows } = await query(
+        `INSERT INTO prayer_groups (name, description, category, created_by)
+         VALUES ($1, $2, $3, $4)
+         RETURNING *`,
+        [name.trim(), String(description).trim(), String(category || 'General').trim(), req.user.id]
+      );
+      await query(
+        `INSERT INTO group_members (group_id, user_id, role)
+         VALUES ($1, $2, 'admin')
+         ON CONFLICT (group_id, user_id) DO NOTHING`,
+        [rows[0].id, req.user.id]
+      ).catch(() => {});
+      await logAdminAction(req, 'create_group', 'prayer_group', rows[0].id, { name: rows[0].name });
+      return res.status(201).json({ group: { ...rows[0], member_count: 1, message_count: 0 } });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
+router.put('/groups/update/:id', requireAdminRole('content_manager'), async (req, res, next) => {
+  try {
+    const existingRes = await query('SELECT * FROM prayer_groups WHERE id = $1', [req.params.id]);
+    const existing = existingRes.rows[0];
+    if (!existing) return res.status(404).json({ error: 'Community group not found' });
+
+    const nextName = req.body.name !== undefined ? String(req.body.name).trim() : existing.name;
+    if (!nextName) return res.status(400).json({ error: 'Group name is required' });
+
+    const { rows } = await query(
+      `UPDATE prayer_groups
+       SET name = $1, description = $2, category = $3
+       WHERE id = $4
+       RETURNING *`,
+      [
+        nextName.slice(0, 120),
+        req.body.description !== undefined ? String(req.body.description).trim() : existing.description,
+        req.body.category !== undefined ? String(req.body.category).trim() : existing.category,
+        req.params.id
+      ]
+    );
+    await logAdminAction(req, 'update_group', 'prayer_group', rows[0].id, { name: rows[0].name });
+    return res.json({ group: rows[0] });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.delete('/groups/delete/:id', requireAdminRole('content_manager'), async (req, res, next) => {
+  try {
+    const { rowCount } = await query('DELETE FROM prayer_groups WHERE id = $1', [req.params.id]);
+    if (!rowCount) return res.status(404).json({ error: 'Community group not found' });
+    await logAdminAction(req, 'delete_group', 'prayer_group', req.params.id, {});
+    return res.json({ deleted: true });
   } catch (err) {
     return next(err);
   }
