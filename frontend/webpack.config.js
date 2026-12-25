@@ -15,6 +15,10 @@ module.exports = (_env, argv) => {
       publicPath: '/',
       clean: true
     },
+    optimization: {
+      // Workaround: Webpack 5.114.1 default minimizer silently breaks entry execution in production
+      minimize: false
+    },
     resolve: {
       extensions: ['.js', '.jsx']
     },
