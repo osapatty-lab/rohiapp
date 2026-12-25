@@ -114,54 +114,43 @@ router.post(
 // ============================================================
 router.get('/analytics', async (_req, res, next) => {
   try {
-    const [
-      usersRes,
-      devotionsRes,
-      engagementRes,
-      reportsRes,
-      groupsRes,
-      commentsRes,
-      prayersRes,
-      announcementsRes,
-      platformsRes,
-      podcastsRes,
-      recentActivityRes,
-      currencyRes
-    ] = await Promise.all([
-      query(`SELECT COUNT(*)::int AS total_users,
-                    COUNT(*) FILTER (WHERE last_completed_date >= CURRENT_DATE - INTERVAL '1 day')::int AS dau_estimate,
-                    COUNT(*) FILTER (WHERE is_banned = TRUE)::int AS banned_users
-             FROM users`),
-      query(`SELECT COUNT(*)::int AS total_devotions,
-                    COUNT(*) FILTER (WHERE is_published = TRUE)::int AS published_devotions,
-                    COUNT(*) FILTER (WHERE is_published = FALSE)::int AS draft_devotions,
-                    COALESCE(SUM(share_count), 0)::int AS total_shares
-             FROM devotions`),
-      query(`SELECT COUNT(*) FILTER (WHERE is_completed = TRUE)::int AS total_completions,
-                    COUNT(*) FILTER (WHERE is_saved = TRUE)::int AS total_bookmarks
-             FROM user_devotion`),
-      query(`SELECT COUNT(*) FILTER (WHERE status = 'pending')::int AS pending_reports FROM content_reports`),
-      query(`SELECT COUNT(*)::int AS total_groups FROM prayer_groups`),
-      query('SELECT COUNT(*)::int AS total_comments FROM comments'),
-      query('SELECT COUNT(*)::int AS total_prayers FROM prayer_requests'),
-      query(`SELECT COUNT(*)::int AS total_announcements,
-                    COUNT(*) FILTER (WHERE is_active = TRUE)::int AS active_announcements
-             FROM announcements`).catch(() => ({ rows: [{ total_announcements: 0, active_announcements: 0 }] })),
-      query(`SELECT COUNT(*)::int AS total_platforms,
-                    COUNT(*) FILTER (WHERE is_active = TRUE)::int AS active_platforms
-             FROM media_platforms`).catch(() => ({ rows: [{ total_platforms: 0, active_platforms: 0 }] })),
-      query(`SELECT COUNT(*)::int AS total_episodes,
-                    COUNT(*) FILTER (WHERE is_published = TRUE)::int AS published_episodes
-             FROM podcast_episodes`).catch(() => ({ rows: [{ total_episodes: 0, published_episodes: 0 }] })),
-      query(`SELECT l.id, l.action, l.target_type, l.target_id, l.details, l.created_at,
-                    u.username AS admin_username
-             FROM admin_audit_logs l
-             LEFT JOIN users u ON u.id = l.admin_id
-             ORDER BY l.created_at DESC
-             LIMIT 12`).catch(() => ({ rows: [] })),
-      query(`SELECT value FROM system_settings WHERE key = 'currency'`).catch(() => ({ rows: [] }))
-    ]);
+    const metricsRes = await query(`
+      SELECT
+        (SELECT COUNT(*)::int FROM users) AS total_users,
+        (SELECT COUNT(*) FILTER (WHERE last_completed_date >= CURRENT_DATE - INTERVAL '1 day')::int FROM users) AS dau_estimate,
+        (SELECT COUNT(*) FILTER (WHERE is_banned = TRUE)::int FROM users) AS banned_users,
+        (SELECT COUNT(*)::int FROM devotions) AS total_devotions,
+        (SELECT COUNT(*) FILTER (WHERE is_published = TRUE)::int FROM devotions) AS published_devotions,
+        (SELECT COUNT(*) FILTER (WHERE is_published = FALSE)::int FROM devotions) AS draft_devotions,
+        (SELECT COALESCE(SUM(share_count), 0)::int FROM devotions) AS total_shares,
+        (SELECT COUNT(*) FILTER (WHERE is_completed = TRUE)::int FROM user_devotion) AS total_completions,
+        (SELECT COUNT(*) FILTER (WHERE is_saved = TRUE)::int FROM user_devotion) AS total_bookmarks,
+        (SELECT COUNT(*) FILTER (WHERE status = 'pending')::int FROM content_reports) AS pending_reports,
+        (SELECT COUNT(*)::int FROM prayer_groups) AS total_groups,
+        (SELECT COUNT(*)::int FROM comments) AS total_comments,
+        (SELECT COUNT(*)::int FROM prayer_requests) AS total_prayers,
+        (SELECT COUNT(*)::int FROM announcements) AS total_announcements,
+        (SELECT COUNT(*) FILTER (WHERE is_active = TRUE)::int FROM announcements) AS active_announcements,
+        (SELECT COUNT(*)::int FROM media_platforms) AS total_platforms,
+        (SELECT COUNT(*) FILTER (WHERE is_active = TRUE)::int FROM media_platforms) AS active_platforms,
+        (SELECT COUNT(*)::int FROM podcast_episodes) AS total_episodes,
+        (SELECT COUNT(*) FILTER (WHERE is_published = TRUE)::int FROM podcast_episodes) AS published_episodes
+    `);
 
+    const recentActivityRes = await query(`
+      SELECT l.id, l.action, l.target_type, l.target_id, l.details, l.created_at,
+             u.username AS admin_username
+      FROM admin_audit_logs l
+      LEFT JOIN users u ON u.id = l.admin_id
+      ORDER BY l.created_at DESC
+      LIMIT 12
+    `).catch(() => ({ rows: [] }));
+
+    const currencyRes = await query(
+      `SELECT value FROM system_settings WHERE key = 'currency'`
+    ).catch(() => ({ rows: [] }));
+
+    const m = metricsRes.rows[0] || {};
     const currency = currencyRes.rows[0]?.value || {
       code: 'GHS',
       symbol: '₵',
@@ -172,35 +161,35 @@ router.get('/analytics', async (_req, res, next) => {
     const monthlyAmount = 0;
     const formattedTotal = `${currency.symbol || '₵'}${totalAmount.toFixed(2)}`;
 
-    const totalUsers = usersRes.rows[0].total_users || 1;
-    const totalCompletions = engagementRes.rows[0].total_completions || 0;
-    const publishedDevotions = devotionsRes.rows[0].published_devotions || 1;
+    const totalUsers = m.total_users || 1;
+    const totalCompletions = m.total_completions || 0;
+    const publishedDevotions = m.published_devotions || 1;
 
     return res.json({
       analytics: {
-        totalUsers: usersRes.rows[0].total_users,
-        dau: usersRes.rows[0].dau_estimate,
-        bannedUsers: usersRes.rows[0].banned_users,
-        totalDevotions: devotionsRes.rows[0].total_devotions,
-        publishedDevotions: devotionsRes.rows[0].published_devotions,
-        draftDevotions: devotionsRes.rows[0].draft_devotions,
+        totalUsers: m.total_users || 0,
+        dau: m.dau_estimate || 0,
+        bannedUsers: m.banned_users || 0,
+        totalDevotions: m.total_devotions || 0,
+        publishedDevotions: m.published_devotions || 0,
+        draftDevotions: m.draft_devotions || 0,
         totalCompletions,
         completionRate: Math.min(
           100,
           Math.round((totalCompletions / (totalUsers * publishedDevotions)) * 100)
         ),
-        totalBookmarks: engagementRes.rows[0].total_bookmarks,
-        totalShares: devotionsRes.rows[0].total_shares,
-        totalComments: commentsRes.rows[0].total_comments,
-        totalPrayers: prayersRes.rows[0].total_prayers,
-        totalGroups: groupsRes.rows[0].total_groups,
-        pendingReports: reportsRes.rows[0].pending_reports,
-        totalAnnouncements: announcementsRes.rows[0].total_announcements,
-        activeAnnouncements: announcementsRes.rows[0].active_announcements,
-        totalPlatforms: platformsRes.rows[0].total_platforms,
-        activePlatforms: platformsRes.rows[0].active_platforms,
-        totalEpisodes: podcastsRes.rows[0].total_episodes,
-        publishedEpisodes: podcastsRes.rows[0].published_episodes,
+        totalBookmarks: m.total_bookmarks || 0,
+        totalShares: m.total_shares || 0,
+        totalComments: m.total_comments || 0,
+        totalPrayers: m.total_prayers || 0,
+        totalGroups: m.total_groups || 0,
+        pendingReports: m.pending_reports || 0,
+        totalAnnouncements: m.total_announcements || 0,
+        activeAnnouncements: m.active_announcements || 0,
+        totalPlatforms: m.total_platforms || 0,
+        activePlatforms: m.active_platforms || 0,
+        totalEpisodes: m.total_episodes || 0,
+        publishedEpisodes: m.published_episodes || 0,
         currency,
         givingSummary: {
           totalAmount,
