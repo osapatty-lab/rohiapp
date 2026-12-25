@@ -158,12 +158,12 @@ export default function WeatherWidget() {
 
   return (
     <section className="card p-4 sm:p-5" aria-label="Local weather and tips">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="flex items-center gap-3 min-w-0">
           <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-slate-100 dark:bg-slate-800 ${meta.tone}`}>
             {loading ? <Loader2 className="h-6 w-6 animate-spin text-primary" /> : <Icon className="h-6 w-6" aria-hidden="true" />}
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
               <span className="text-lg font-extrabold text-ink dark:text-white">
                 {weather ? `${weather.temp}°C` : '--°C'}
@@ -175,10 +175,10 @@ export default function WeatherWidget() {
             <button
               type="button"
               onClick={() => setShowSearch((s) => !s)}
-              className="mt-0.5 inline-flex max-w-full items-center gap-1 truncate text-xs font-medium text-primary hover:underline"
+              className="mt-0.5 inline-flex max-w-full flex-wrap items-center gap-1 text-left text-xs font-medium text-primary hover:underline"
             >
               <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
-              <span className="truncate">{loc.name}</span>
+              <span className="break-words">{loc.name}</span>
               <span className="text-slate-400">· Change</span>
             </button>
           </div>

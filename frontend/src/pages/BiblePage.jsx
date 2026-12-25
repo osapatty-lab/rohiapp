@@ -171,11 +171,11 @@ export default function BiblePage() {
 
       {/* Controls */}
       <div className="card p-3 sm:p-4 space-y-3">
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
           <button
             type="button"
             onClick={() => setShowBooks((s) => !s)}
-            className="btn-secondary justify-between text-sm"
+            className="btn-secondary w-full justify-between text-sm"
           >
             <span className="truncate font-bold">{book}</span>
             <span className="text-xs text-slate-500">{showBooks ? 'Close' : 'Change Book'}</span>
@@ -282,8 +282,8 @@ export default function BiblePage() {
 
       {/* Copyrighted translation notice */}
       {passage?.copyrighted && passage.notice && (
-        <div className="card flex flex-col gap-3 border-l-4 border-l-accent p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-2.5 text-xs text-slate-700 dark:text-slate-200">
+        <div className="card flex flex-col gap-3 border-l-4 border-l-accent p-4 md:flex-row md:items-center md:justify-between">
+          <div className="flex items-start gap-2.5 text-xs leading-relaxed text-slate-700 dark:text-slate-200">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
             <p>{passage.notice}</p>
           </div>
@@ -292,7 +292,7 @@ export default function BiblePage() {
               href={passage.externalUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn-accent shrink-0 py-1.5 text-xs"
+              className="btn-accent shrink-0 self-start py-2 text-xs md:self-center"
             >
               Read {passage.translation} on BibleGateway
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
