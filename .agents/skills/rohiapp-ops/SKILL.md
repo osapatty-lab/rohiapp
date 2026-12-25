@@ -60,10 +60,12 @@ docker compose up -d --build
 - `npm test` — runs all unit, integration, E2E, RBAC, maintenance-mode, schema-integrity, and performance tests (`25 / 25` passing).
 - `npm run build` — compiles optimized production Webpack bundle with `manifest.json`, `sw.js`, `runtimeChunk: 'single'`, and vendor splitting.
 
-## Free Internet Deployment (Zero Monthly Cost)
-- **Database:** Supabase Free PostgreSQL (run `database/schema.sql` and `database/seed.sql`).
-- **Backend API:** Render Free Web Service using `render.yaml` (`rootDir: backend`, `plan: free`, `startCommand: node src/index.js`, `healthCheckPath: /api/health`).
-- **Frontend PWA:** Netlify Free Hosting using `netlify.toml` (`base = "frontend"`, `command = "npm install && npm run build"`, `publish = "dist"`, SPA fallback + security headers).
+## Live Production URLs (Free Tier — $0/month)
+- **User App (PWA):** `https://rohiapp-devotional.netlify.app` (Netlify site `27fbb5d9-5b5c-4988-88f2-94887a60f372`)
+- **Admin Panel:** `https://rohiapp-devotional.netlify.app/admin`
+- **Backend API & Socket.io:** `https://rohiapp-api.onrender.com` (Render blueprint `render.yaml`)
+- **PostgreSQL Database:** Supabase project `rohiapp` (`ntsnobqwqwaqjxwreyge`, `eu-west-1` — use **Session pooler** IPv4 URL in Render `DATABASE_URL`)
+- **Netlify Build Note:** `frontend/webpack.config.js` sets `optimization: { minimize: false }` because Webpack 5.114.1's default minimizer silently broke entry execution in production.
 - **GitHub Repos (dual push on `origin`):**
   - `https://github.com/sptech-gh/faithflow-devotional.git`
   - `https://github.com/osapatty-lab/rohiapp.git` (also aliased as remote `rohiapp`)
