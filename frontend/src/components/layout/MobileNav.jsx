@@ -43,7 +43,7 @@ export default function MobileNav() {
     <>
       {drawerOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end bg-black/40 backdrop-blur-[1px] md:hidden"
+          className="fixed inset-0 z-50 flex items-end bg-black/40 backdrop-blur-[1px] lg:hidden"
           role="dialog"
           aria-modal="true"
           aria-label="More navigation links"
@@ -94,7 +94,7 @@ export default function MobileNav() {
       )}
 
       <nav
-        className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#E2EBE4] bg-surface/95 px-1 py-1.5 backdrop-blur-md dark:border-darkborder dark:bg-darkbg/95 md:hidden"
+        className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#E2EBE4] bg-surface/95 px-1 py-1.5 backdrop-blur-md dark:border-darkborder dark:bg-darkbg/95 lg:hidden"
         aria-label="Mobile navigation"
       >
         <div className="grid grid-cols-5 items-center">

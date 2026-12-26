@@ -56,7 +56,7 @@ export default function Navbar() {
           </span>
         </Link>
 
-        <nav className="hidden min-w-0 items-center gap-0.5 md:flex lg:gap-1" aria-label="Primary navigation">
+        <nav className="hidden min-w-0 items-center gap-0.5 lg:flex lg:gap-1" aria-label="Primary navigation">
           {navLinks.map((item) => (
             <NavLink
               key={item.to}
