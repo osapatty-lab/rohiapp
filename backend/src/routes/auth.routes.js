@@ -106,12 +106,18 @@ router.post(
   handleValidation,
   async (req, res, next) => {
     try {
-      const { email, password, rememberMe = false } = req.body;
-      const { rows } = await query('SELECT * FROM users WHERE email = $1', [email]);
-      if (!rows.length || !rows[0].password_hash) {
+      const email = String(req.body.email || '').trim().toLowerCase();
+      const { password, rememberMe = false } = req.body;
+      const { rows } = await query('SELECT * FROM users WHERE LOWER(email) = LOWER($1)', [email]);
+      if (!rows.length) {
         return res.status(401).json({ error: 'Invalid email or password' });
       }
       const user = rows[0];
+      if (!user.password_hash) {
+        return res.status(401).json({
+          error: 'This account uses Google/Facebook sign-in. Continue with Google or use Forgot Password to set a password.'
+        });
+      }
       if (user.is_banned) {
         return res.status(403).json({ error: 'Your account has been suspended' });
       }
@@ -135,7 +141,7 @@ router.post(
   [
     body('provider').isIn(['google', 'facebook']).withMessage('Provider must be google or facebook'),
     body('email').optional().isEmail().normalizeEmail().withMessage('Valid email is required'),
-    body('username').optional().trim().isLength({ min: 2, max: 40 })
+    body('username').optional({ values: 'falsy' }).trim().isLength({ min: 1, max: 80 })
   ],
   handleValidation,
   async (req, res, next) => {

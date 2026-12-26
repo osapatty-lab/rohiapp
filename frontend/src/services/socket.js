@@ -1,16 +1,18 @@
 import { io } from 'socket.io-client';
+import { getApiOrigin } from './api';
 
 let socketInstance = null;
 
 export function getSocket() {
-  const token = localStorage.getItem('faithflow_token');
+  const token =
+    localStorage.getItem('faithflow_token') || sessionStorage.getItem('faithflow_token');
   if (!token) return null;
 
   if (socketInstance && socketInstance.connected) {
     return socketInstance;
   }
 
-  const url = process.env.API_BASE_URL || window.location.origin;
+  const url = getApiOrigin() || window.location.origin;
   socketInstance = io(url, {
     auth: { token },
     transports: ['websocket', 'polling']

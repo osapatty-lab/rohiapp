@@ -59,12 +59,15 @@ export default function RegisterPage() {
               type="text"
               required
               minLength={3}
+              maxLength={40}
+              pattern="[a-zA-Z0-9_.\-]+"
               autoComplete="username"
               value={form.username}
               onChange={(e) => setForm({ ...form, username: e.target.value })}
               className="input"
               placeholder="e.g., maya_grace"
             />
+            <p className="mt-1 text-[11px] text-slate-500">3–40 characters: letters, numbers, _, ., -</p>
           </div>
           <div>
             <label htmlFor="reg-email" className="mb-1 block text-xs font-bold">Email</label>

@@ -1,8 +1,22 @@
 import axios from 'axios';
 
-const baseURL = process.env.API_BASE_URL
-  ? `${process.env.API_BASE_URL.replace(/\/$/, '')}/api`
-  : '/api';
+const DEFAULT_PROD_API_ORIGIN = 'https://rohiapp-api.onrender.com';
+
+export function getApiOrigin() {
+  const configured = String(process.env.API_BASE_URL || '').trim().replace(/\/$/, '');
+  if (configured) return configured;
+
+  if (typeof window !== 'undefined') {
+    const host = String(window.location.hostname || '').toLowerCase();
+    if (host.endsWith('.pages.dev') || host.endsWith('.netlify.app')) {
+      return DEFAULT_PROD_API_ORIGIN;
+    }
+  }
+  return '';
+}
+
+const apiOrigin = getApiOrigin();
+const baseURL = apiOrigin ? `${apiOrigin}/api` : '/api';
 
 const api = axios.create({
   baseURL,
@@ -46,7 +60,18 @@ api.interceptors.request.use(async (config) => {
 });
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const contentType = String(response.headers?.['content-type'] || '').toLowerCase();
+    if (contentType.includes('text/html') && typeof response.data === 'string') {
+      const err = new Error('Server returned an unexpected HTML response instead of JSON.');
+      err.response = {
+        status: 502,
+        data: { error: 'Unable to reach the backend API server. Please refresh and try again.' }
+      };
+      return Promise.reject(err);
+    }
+    return response;
+  },
   (error) => {
     if (error.response?.status === 403 && error.response?.data?.error === 'Invalid CSRF token') {
       csrfTokenCache = null;
@@ -58,8 +83,7 @@ api.interceptors.response.use(
 export function resolveMediaUrl(url) {
   if (!url) return '';
   if (url.startsWith('/uploads/')) {
-    const origin = (process.env.API_BASE_URL || '').replace(/\/$/, '');
-    return `${origin}${url}`;
+    return `${getApiOrigin()}${url}`;
   }
   return url;
 }
