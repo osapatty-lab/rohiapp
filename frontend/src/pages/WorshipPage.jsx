@@ -1,9 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { Music, Sparkles, Radio, ExternalLink, Video, Play, Headphones } from 'lucide-react';
+import { Music, Sparkles, ExternalLink, Video, Play, Pause, Headphones } from 'lucide-react';
 import api, { resolveMediaUrl, normalizeHref, isInternalRoute, getYouTubeEmbedUrl } from '../services/api';
 import { fetchWorshipSongs, fetchPlaylists, addSongToPlaylist } from '../store/slices/worshipSlice';
+import { playTrack } from '../store/slices/playerSlice';
 import { addToast } from '../store/slices/uiSlice';
 import { getOfflineSongs, saveSongOffline, removeSongOffline } from '../services/offlineStorage';
 import SongCard from '../components/worship/SongCard';
@@ -15,8 +16,9 @@ export default function WorshipPage() {
   const dispatch = useDispatch();
   const { user } = useSelector((state) => state.auth);
   const { songs, recommended, playlists } = useSelector((state) => state.worship);
+  const { currentTrack, isPlaying } = useSelector((state) => state.player);
   const [style, setStyle] = useState('All');
-  const [currentSong, setCurrentSong] = useState(null);
+  const [activeVideoSong, setActiveVideoSong] = useState(null);
   const [activeYouTubeId, setActiveYouTubeId] = useState(null);
   const [offlineIds, setOfflineIds] = useState([]);
   const [media, setMedia] = useState({
@@ -25,7 +27,6 @@ export default function WorshipPage() {
     autoPodcasts: [],
     autoVideos: []
   });
-  const audioRef = useRef(null);
 
   useEffect(() => {
     dispatch(fetchWorshipSongs(style));
@@ -48,15 +49,34 @@ export default function WorshipPage() {
   }, [dispatch, user]);
 
   const handlePlayToggle = (song) => {
-    if (currentSong?.id === song.id) {
-      audioRef.current?.pause();
-      setCurrentSong(null);
-    } else {
-      setCurrentSong(song);
-      setTimeout(() => {
-        audioRef.current?.play().catch(() => {});
-      }, 50);
+    if (song.audio_url) {
+      dispatch(
+        playTrack({
+          id: `song-${song.id}`,
+          title: song.title,
+          artist: song.artist || 'RohiApp Worship',
+          audioUrl: song.audio_url,
+          coverUrl: song.cover_url || null
+        })
+      );
     }
+    if (song.video_url) {
+      setActiveVideoSong((prev) => (prev?.id === song.id ? null : song));
+    }
+  };
+
+  const handleEpisodePlay = (ep) => {
+    const audioUrl = ep.audioUrl || ep.audio_file_url;
+    if (!audioUrl) return;
+    dispatch(
+      playTrack({
+        id: `ep-${ep.id}`,
+        title: ep.title,
+        artist: ep.showTitle || 'RohiApp Podcast',
+        audioUrl,
+        coverUrl: ep.artworkUrl || ep.cover_image_url || null
+      })
+    );
   };
 
   const handleToggleOffline = async (song) => {
@@ -76,7 +96,7 @@ export default function WorshipPage() {
     dispatch(addToast({ type: 'success', message: `Added "${song.title}" to playlist.` }));
   };
 
-  const currentYtEmbed = getYouTubeEmbedUrl(currentSong?.video_url);
+  const currentYtEmbed = getYouTubeEmbedUrl(activeVideoSong?.video_url);
 
   return (
     <div className="space-y-6 animate-fade-in-up">
@@ -109,41 +129,44 @@ export default function WorshipPage() {
         </div>
       </div>
 
-      {/* Active Mini Audio / Video Player */}
-      {currentSong && (
+      {/* Inline Video Player (only for video tracks; audio plays in persistent GlobalAudioPlayer) */}
+      {activeVideoSong?.video_url && (
         <div className="card space-y-3 border-primary/40 bg-primary/5 p-4">
-          <div className="flex flex-col items-center gap-3 sm:flex-row">
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-bold uppercase text-primary">Now Playing</p>
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-xs font-bold uppercase text-primary">Now Watching</p>
               <p className="truncate text-sm font-bold text-ink dark:text-white">
-                {currentSong.title} &middot; <span className="font-normal text-slate-500">{currentSong.artist}</span>
+                {activeVideoSong.title} &middot; <span className="font-normal text-slate-500">{activeVideoSong.artist}</span>
               </p>
             </div>
-            {currentSong.audio_url && (
-              <audio ref={audioRef} controls src={resolveMediaUrl(currentSong.audio_url)} className="w-full sm:w-80" />
-            )}
+            <button
+              type="button"
+              onClick={() => setActiveVideoSong(null)}
+              className="btn-secondary py-1 px-2.5 text-xs"
+            >
+              Close
+            </button>
           </div>
-          {currentSong.video_url &&
-            (currentYtEmbed ? (
-              <div className="aspect-video w-full max-w-2xl overflow-hidden rounded-xl bg-slate-950">
-                <iframe
-                  src={currentYtEmbed}
-                  title={`Video for ${currentSong.title}`}
-                  className="h-full w-full border-0"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                />
-              </div>
-            ) : (
-              <video
-                controls
-                playsInline
-                preload="metadata"
-                src={resolveMediaUrl(currentSong.video_url)}
-                className="aspect-video w-full max-w-2xl rounded-xl bg-slate-950"
-                aria-label={`Video for ${currentSong.title}`}
+          {currentYtEmbed ? (
+            <div className="aspect-video w-full max-w-2xl overflow-hidden rounded-xl bg-slate-950">
+              <iframe
+                src={currentYtEmbed}
+                title={`Video for ${activeVideoSong.title}`}
+                className="h-full w-full border-0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
               />
-            ))}
+            </div>
+          ) : (
+            <video
+              controls
+              playsInline
+              preload="metadata"
+              src={resolveMediaUrl(activeVideoSong.video_url)}
+              className="aspect-video w-full max-w-2xl rounded-xl bg-slate-950"
+              aria-label={`Video for ${activeVideoSong.title}`}
+            />
+          )}
         </div>
       )}
 
@@ -236,37 +259,68 @@ export default function WorshipPage() {
                     {media.autoPodcasts[0].description}
                   </p>
                 )}
-                <audio controls preload="none" className="w-full" aria-label={`Featured podcast ${media.autoPodcasts[0].title}`}>
-                  <source src={media.autoPodcasts[0].audioUrl} type="audio/mpeg" />
-                </audio>
+                <button
+                  type="button"
+                  onClick={() => handleEpisodePlay(media.autoPodcasts[0])}
+                  className={
+                    currentTrack?.id === `ep-${media.autoPodcasts[0].id}` && isPlaying
+                      ? 'btn-accent w-full py-2 text-xs'
+                      : 'btn-primary w-full py-2 text-xs'
+                  }
+                >
+                  {currentTrack?.id === `ep-${media.autoPodcasts[0].id}` && isPlaying ? (
+                    <>
+                      <Pause className="h-4 w-4" aria-hidden="true" /> Pause Podcast
+                    </>
+                  ) : (
+                    <>
+                      <Play className="h-4 w-4" aria-hidden="true" /> Play Podcast (Background)
+                    </>
+                  )}
+                </button>
               </article>
             )}
 
-            {media.episodes.map((ep) => (
-              <article key={`feat-ep-${ep.id}`} className="card flex flex-col justify-between gap-3 p-4">
-                <div className="flex items-start gap-3">
-                  {ep.cover_image_url && (
-                    <img
-                      src={resolveMediaUrl(ep.cover_image_url)}
-                      alt={ep.title}
-                      loading="lazy"
-                      decoding="async"
-                      className="h-16 w-16 shrink-0 rounded-xl object-cover"
-                    />
-                  )}
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <span className="inline-block rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold uppercase text-primary">
-                      Featured
-                    </span>
-                    <h3 className="text-sm font-bold text-ink dark:text-white">{ep.title}</h3>
-                    <p className="text-xs text-slate-500">{ep.description}</p>
+            {media.episodes.map((ep) => {
+              const epPlaying = currentTrack?.id === `ep-${ep.id}` && isPlaying;
+              return (
+                <article key={`feat-ep-${ep.id}`} className="card flex flex-col justify-between gap-3 p-4">
+                  <div className="flex items-start gap-3">
+                    {ep.cover_image_url && (
+                      <img
+                        src={resolveMediaUrl(ep.cover_image_url)}
+                        alt={ep.title}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-16 w-16 shrink-0 rounded-xl object-cover"
+                      />
+                    )}
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <span className="inline-block rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold uppercase text-primary">
+                        Featured
+                      </span>
+                      <h3 className="text-sm font-bold text-ink dark:text-white">{ep.title}</h3>
+                      <p className="text-xs text-slate-500">{ep.description}</p>
+                    </div>
                   </div>
-                </div>
-                <audio controls preload="none" className="w-full" aria-label={`Featured episode ${ep.title}`}>
-                  <source src={resolveMediaUrl(ep.audio_file_url)} type="audio/mpeg" />
-                </audio>
-              </article>
-            ))}
+                  <button
+                    type="button"
+                    onClick={() => handleEpisodePlay(ep)}
+                    className={epPlaying ? 'btn-accent w-full py-2 text-xs' : 'btn-primary w-full py-2 text-xs'}
+                  >
+                    {epPlaying ? (
+                      <>
+                        <Pause className="h-4 w-4" aria-hidden="true" /> Pause Episode
+                      </>
+                    ) : (
+                      <>
+                        <Play className="h-4 w-4" aria-hidden="true" /> Play Episode (Background)
+                      </>
+                    )}
+                  </button>
+                </article>
+              );
+            })}
           </div>
         </section>
       )}
@@ -283,7 +337,7 @@ export default function WorshipPage() {
               <SongCard
                 key={`rec-${song.id}`}
                 song={song}
-                isPlaying={currentSong?.id === song.id}
+                isPlaying={(currentTrack?.id === `song-${song.id}` && isPlaying) || activeVideoSong?.id === song.id}
                 isOffline={offlineIds.includes(song.id)}
                 playlists={playlists}
                 onPlayToggle={handlePlayToggle}
@@ -388,34 +442,49 @@ export default function WorshipPage() {
             Audio Sermons (Podcast)
           </h2>
           <div className="grid gap-4 md:grid-cols-2">
-            {media.autoPodcasts.slice(0, 6).map((ep) => (
-              <div key={ep.id} className="card space-y-3 p-4">
-                <div className="flex items-start gap-3">
-                  {ep.artworkUrl && (
-                    <img
-                      src={ep.artworkUrl}
-                      alt={ep.title}
-                      loading="lazy"
-                      decoding="async"
-                      className="h-16 w-16 shrink-0 rounded-xl object-cover"
-                    />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <h3 className="line-clamp-2 text-sm font-bold text-ink dark:text-white">{ep.title}</h3>
-                    <p className="mt-0.5 text-[11px] text-slate-400">
-                      {ep.publishedAt ? new Date(ep.publishedAt).toLocaleDateString() : ep.showTitle}
-                      {ep.duration ? ` · ${ep.duration}` : ''}
-                    </p>
-                    {ep.description && (
-                      <p className="mt-1 line-clamp-2 text-xs text-slate-500 dark:text-slate-400">{ep.description}</p>
+            {media.autoPodcasts.slice(0, 6).map((ep) => {
+              const epPlaying = currentTrack?.id === `ep-${ep.id}` && isPlaying;
+              return (
+                <div key={ep.id} className="card flex flex-col justify-between space-y-3 p-4">
+                  <div className="flex items-start gap-3">
+                    {ep.artworkUrl && (
+                      <img
+                        src={ep.artworkUrl}
+                        alt={ep.title}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-16 w-16 shrink-0 rounded-xl object-cover"
+                      />
                     )}
+                    <div className="min-w-0 flex-1">
+                      <h3 className="line-clamp-2 text-sm font-bold text-ink dark:text-white">{ep.title}</h3>
+                      <p className="mt-0.5 text-[11px] text-slate-400">
+                        {ep.publishedAt ? new Date(ep.publishedAt).toLocaleDateString() : ep.showTitle}
+                        {ep.duration ? ` · ${ep.duration}` : ''}
+                      </p>
+                      {ep.description && (
+                        <p className="mt-1 line-clamp-2 text-xs text-slate-500 dark:text-slate-400">{ep.description}</p>
+                      )}
+                    </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => handleEpisodePlay(ep)}
+                    className={epPlaying ? 'btn-accent w-full py-2 text-xs' : 'btn-secondary w-full py-2 text-xs'}
+                  >
+                    {epPlaying ? (
+                      <>
+                        <Pause className="h-4 w-4" aria-hidden="true" /> Pause Audio Sermon
+                      </>
+                    ) : (
+                      <>
+                        <Play className="h-4 w-4" aria-hidden="true" /> Play Audio Sermon
+                      </>
+                    )}
+                  </button>
                 </div>
-                <audio controls preload="none" className="w-full" aria-label={`Audio sermon ${ep.title}`}>
-                  <source src={ep.audioUrl} type="audio/mpeg" />
-                </audio>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       )}

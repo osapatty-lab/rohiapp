@@ -5,6 +5,7 @@ import communityReducer from './slices/communitySlice';
 import worshipReducer from './slices/worshipSlice';
 import adminReducer from './slices/adminSlice';
 import uiReducer from './slices/uiSlice';
+import playerReducer from './slices/playerSlice';
 
 const store = configureStore({
   reducer: {
@@ -13,7 +14,8 @@ const store = configureStore({
     community: communityReducer,
     worship: worshipReducer,
     admin: adminReducer,
-    ui: uiReducer
+    ui: uiReducer,
+    player: playerReducer
   }
 });
 
