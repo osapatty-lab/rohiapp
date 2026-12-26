@@ -147,6 +147,130 @@ export default function WorshipPage() {
         </div>
       )}
 
+      {/* Featured Sermon & Podcast (Auto-features latest video & podcast + admin manual featured) */}
+      {(media.autoVideos.length > 0 || media.autoPodcasts.length > 0 || media.episodes.length > 0) && (
+        <section className="space-y-3" aria-label="Featured sermon and podcast">
+          <h2 className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-wider text-primary">
+            <Sparkles className="h-4 w-4 text-accent" aria-hidden="true" />
+            Featured Sermon &amp; Podcast
+          </h2>
+          <div className="grid gap-4 md:grid-cols-2">
+            {media.autoVideos[0] && (
+              <article className="card overflow-hidden flex flex-col">
+                <div className="relative aspect-video w-full bg-slate-950">
+                  {activeYouTubeId === media.autoVideos[0].videoId ? (
+                    <iframe
+                      src={`${media.autoVideos[0].embedUrl}?autoplay=1`}
+                      title={media.autoVideos[0].title}
+                      className="h-full w-full border-0"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setActiveYouTubeId(media.autoVideos[0].videoId)}
+                      className="group relative h-full w-full text-left"
+                      aria-label={`Play featured video: ${media.autoVideos[0].title}`}
+                    >
+                      <img
+                        src={media.autoVideos[0].thumbnail}
+                        alt={media.autoVideos[0].title}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-full w-full object-cover transition group-hover:scale-105"
+                      />
+                      <span className="absolute inset-0 flex items-center justify-center bg-black/30 transition group-hover:bg-black/40">
+                        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-primary text-white shadow-lg">
+                          <Play className="h-5 w-5 fill-white ml-0.5" aria-hidden="true" />
+                        </span>
+                      </span>
+                    </button>
+                  )}
+                </div>
+                <div className="p-4 space-y-1.5">
+                  <span className="inline-block rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-800 dark:text-amber-200">
+                    Latest Video
+                  </span>
+                  <h3 className="line-clamp-2 text-sm font-bold text-ink dark:text-white">
+                    {media.autoVideos[0].title}
+                  </h3>
+                  <p className="text-[11px] text-slate-400">
+                    {media.autoVideos[0].publishedAt
+                      ? new Date(media.autoVideos[0].publishedAt).toLocaleDateString()
+                      : media.autoVideos[0].channelTitle}
+                  </p>
+                </div>
+              </article>
+            )}
+
+            {media.autoPodcasts[0] && (
+              <article className="card flex flex-col justify-between gap-3 p-4">
+                <div className="flex items-start gap-3">
+                  {media.autoPodcasts[0].artworkUrl && (
+                    <img
+                      src={media.autoPodcasts[0].artworkUrl}
+                      alt={media.autoPodcasts[0].title}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-20 w-20 shrink-0 rounded-xl object-cover"
+                    />
+                  )}
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <span className="inline-block rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold uppercase text-primary">
+                      Latest Podcast
+                    </span>
+                    <h3 className="line-clamp-2 text-sm font-bold text-ink dark:text-white">
+                      {media.autoPodcasts[0].title}
+                    </h3>
+                    <p className="text-[11px] text-slate-400">
+                      {media.autoPodcasts[0].publishedAt
+                        ? new Date(media.autoPodcasts[0].publishedAt).toLocaleDateString()
+                        : media.autoPodcasts[0].showTitle}
+                      {media.autoPodcasts[0].duration ? ` · ${media.autoPodcasts[0].duration}` : ''}
+                    </p>
+                  </div>
+                </div>
+                {media.autoPodcasts[0].description && (
+                  <p className="line-clamp-3 text-xs text-slate-500 dark:text-slate-400">
+                    {media.autoPodcasts[0].description}
+                  </p>
+                )}
+                <audio controls preload="none" className="w-full" aria-label={`Featured podcast ${media.autoPodcasts[0].title}`}>
+                  <source src={media.autoPodcasts[0].audioUrl} type="audio/mpeg" />
+                </audio>
+              </article>
+            )}
+
+            {media.episodes.map((ep) => (
+              <article key={`feat-ep-${ep.id}`} className="card flex flex-col justify-between gap-3 p-4">
+                <div className="flex items-start gap-3">
+                  {ep.cover_image_url && (
+                    <img
+                      src={resolveMediaUrl(ep.cover_image_url)}
+                      alt={ep.title}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-16 w-16 shrink-0 rounded-xl object-cover"
+                    />
+                  )}
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <span className="inline-block rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold uppercase text-primary">
+                      Featured
+                    </span>
+                    <h3 className="text-sm font-bold text-ink dark:text-white">{ep.title}</h3>
+                    <p className="text-xs text-slate-500">{ep.description}</p>
+                  </div>
+                </div>
+                <audio controls preload="none" className="w-full" aria-label={`Featured episode ${ep.title}`}>
+                  <source src={resolveMediaUrl(ep.audio_file_url)} type="audio/mpeg" />
+                </audio>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Recommended Section */}
       {style === 'All' && recommended.length > 0 && (
         <section className="space-y-3">
@@ -297,40 +421,6 @@ export default function WorshipPage() {
       )}
 
       <PlaylistManager />
-
-      {/* Custom Published Podcast Episodes (Admin-added) */}
-      {media.episodes.length > 0 && (
-        <section className="space-y-3" aria-label="Custom podcast episodes">
-          <h2 className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-wider text-primary">
-            <Radio className="h-4 w-4" aria-hidden="true" />
-            Featured Episodes
-          </h2>
-          <div className="grid gap-4 md:grid-cols-2">
-            {media.episodes.map((ep) => (
-              <div key={ep.id} className="card space-y-3 p-4">
-                <div className="flex items-start gap-3">
-                  {ep.cover_image_url && (
-                    <img
-                      src={resolveMediaUrl(ep.cover_image_url)}
-                      alt={ep.title}
-                      loading="lazy"
-                      decoding="async"
-                      className="h-14 w-14 shrink-0 rounded-xl object-cover"
-                    />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <h3 className="text-sm font-bold text-ink dark:text-white">{ep.title}</h3>
-                    <p className="mt-0.5 text-xs text-slate-500">{ep.description}</p>
-                  </div>
-                </div>
-                <audio controls preload="none" className="w-full" aria-label={`Podcast episode ${ep.title}`}>
-                  <source src={resolveMediaUrl(ep.audio_file_url)} type="audio/mpeg" />
-                </audio>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
 
       {/* Active Media Platforms */}
       {media.platforms.length > 0 && (

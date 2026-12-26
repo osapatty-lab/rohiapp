@@ -25,10 +25,10 @@ export default function PlaylistManager() {
   };
 
   return (
-    <section className="card p-5" aria-label="Custom playlists">
+    <section className="card p-5" aria-label="Sermon playlists">
       <div className="mb-4 flex items-center gap-2">
         <ListMusic className="h-5 w-5 text-primary" aria-hidden="true" />
-        <h2 className="text-base font-bold text-ink dark:text-white">Your Worship Playlists</h2>
+        <h2 className="text-base font-bold text-ink dark:text-white">Sermon Playlist</h2>
       </div>
 
       <form onSubmit={handleCreate} className="mb-5 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
@@ -36,7 +36,7 @@ export default function PlaylistManager() {
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="New playlist name..."
+          placeholder="New sermon playlist name..."
           className="input py-2 text-sm"
         />
         <input
@@ -53,9 +53,9 @@ export default function PlaylistManager() {
       </form>
 
       {!user ? (
-        <p className="text-sm text-slate-500">Sign in to build and sync custom playlists.</p>
+        <p className="text-sm text-slate-500">Sign in to build and sync sermon playlists.</p>
       ) : playlists.length === 0 ? (
-        <p className="text-sm text-slate-500">No playlists yet. Create your first one above!</p>
+        <p className="text-sm text-slate-500">No sermon playlists yet. Create your first one above!</p>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           {playlists.map((pl) => (
