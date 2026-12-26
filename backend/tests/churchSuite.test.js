@@ -220,7 +220,7 @@ describe('Phase 5 — Church Suite (Bible, Notes, Events, Church Info, Paystack 
       email: socialEmail,
       username: 'TestFriend'
     });
-    assert.equal(gLogin.status, 200);
+    assert.equal(gLogin.status, 201);
     const tToken = gLogin.data.token;
 
     // 2. Upload real 1x1 PNG avatar

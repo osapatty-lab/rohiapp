@@ -27,6 +27,9 @@ const { getMaintenanceState } = require('./config/maintenance');
 
 const app = express();
 
+// Trust first reverse proxy (Render/Cloudflare) so rate limiting uses real client IPs
+app.set('trust proxy', 1);
+
 app.use(
   helmet({
     crossOriginResourcePolicy: { policy: 'cross-origin' }
@@ -53,14 +56,42 @@ app.use(
     credentials: true
   })
 );
-app.use(compression());
+app.use(
+  compression({
+    filter: (req, res) => {
+      if (req.headers.range) return false;
+      const contentType = String(res.getHeader('Content-Type') || '').toLowerCase();
+      if (
+        contentType.startsWith('audio/') ||
+        contentType.startsWith('video/') ||
+        contentType.startsWith('image/')
+      ) {
+        return false;
+      }
+      return compression.filter(req, res);
+    }
+  })
+);
 app.use(morgan(env.nodeEnv === 'production' ? 'combined' : 'dev'));
 app.use(cookieParser());
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true }));
 
-// Uploaded user avatars
-app.use('/uploads', express.static(path.resolve(__dirname, '../uploads')));
+// Uploaded user avatars & local media fallback (range-request streaming enabled)
+app.use(
+  '/uploads',
+  express.static(path.resolve(__dirname, '../uploads'), {
+    acceptRanges: true,
+    etag: true,
+    lastModified: true,
+    maxAge: '30d',
+    immutable: true,
+    setHeaders: (res) => {
+      res.setHeader('Accept-Ranges', 'bytes');
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    }
+  })
+);
 
 // Health & CSRF endpoints
 app.get('/api/health', (_req, res) => {

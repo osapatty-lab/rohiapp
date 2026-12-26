@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { Eye, EyeOff, LogIn } from 'lucide-react';
-import { loginUser, socialLogin } from '../store/slices/authSlice';
+import { loginUser, clearAuthError } from '../store/slices/authSlice';
 import { addToast } from '../store/slices/uiSlice';
-import Modal from '../components/common/Modal';
+import SocialAuthModal from '../components/auth/SocialAuthModal';
 
 export default function LoginPage() {
   const dispatch = useDispatch();
@@ -17,15 +17,18 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(Boolean(savedEmail));
   const [socialProvider, setSocialProvider] = useState(null);
-  const [socialEmail, setSocialEmail] = useState('');
-  const [socialName, setSocialName] = useState('');
-  const [socialSubmitting, setSocialSubmitting] = useState(false);
 
   const destination = location.state?.from?.pathname || '/';
 
+  useEffect(() => {
+    dispatch(clearAuthError());
+  }, [dispatch]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const res = await dispatch(loginUser({ email, password, rememberMe }));
+    const res = await dispatch(
+      loginUser({ email: email.trim().toLowerCase(), password, rememberMe })
+    );
     if (loginUser.fulfilled.match(res)) {
       dispatch(addToast({ type: 'success', message: `Welcome back, @${res.payload.user.username}!` }));
       navigate(destination, { replace: true });
@@ -34,30 +37,6 @@ export default function LoginPage() {
 
   const handleSocial = (provider) => {
     setSocialProvider(provider);
-    setSocialEmail(savedEmail || '');
-    setSocialName('');
-  };
-
-  const handleSocialSubmit = async (e) => {
-    e.preventDefault();
-    if (!socialEmail.trim() || !socialProvider) return;
-    setSocialSubmitting(true);
-    const res = await dispatch(
-      socialLogin({
-        provider: socialProvider,
-        email: socialEmail.trim(),
-        username: socialName.trim() || socialEmail.split('@')[0]
-      })
-    );
-    setSocialSubmitting(false);
-    if (socialLogin.fulfilled.match(res)) {
-      const pLabel = socialProvider === 'google' ? 'Google' : 'Facebook';
-      setSocialProvider(null);
-      dispatch(addToast({ type: 'success', message: `Signed in with ${pLabel}!` }));
-      navigate(destination, { replace: true });
-    } else {
-      dispatch(addToast({ type: 'error', message: res.payload || 'Sign-in failed. Please try again.' }));
-    }
   };
 
   return (
@@ -168,42 +147,13 @@ export default function LoginPage() {
         </p>
       </div>
 
-      <Modal
-        isOpen={Boolean(socialProvider)}
+      <SocialAuthModal
+        provider={socialProvider}
+        defaultEmail={savedEmail}
+        mode="signin"
         onClose={() => setSocialProvider(null)}
-        title={`Continue with ${socialProvider === 'facebook' ? 'Facebook' : 'Google'}`}
-      >
-        <form onSubmit={handleSocialSubmit} className="space-y-4">
-          <p className="text-xs text-slate-500">
-            Enter your {socialProvider === 'facebook' ? 'Facebook' : 'Google'} email to sign in or create your RohiApp account.
-          </p>
-          <input
-            type="email"
-            required
-            autoComplete="email"
-            value={socialEmail}
-            onChange={(e) => setSocialEmail(e.target.value)}
-            placeholder="you@gmail.com"
-            className="input"
-          />
-          <input
-            type="text"
-            autoComplete="name"
-            value={socialName}
-            onChange={(e) => setSocialName(e.target.value)}
-            placeholder="Your name (optional for returning users)"
-            className="input"
-          />
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setSocialProvider(null)} className="btn-secondary">
-              Cancel
-            </button>
-            <button type="submit" disabled={socialSubmitting} className="btn-primary">
-              {socialSubmitting ? 'Signing in...' : 'Continue'}
-            </button>
-          </div>
-        </form>
-      </Modal>
+        onSuccess={() => navigate(destination, { replace: true })}
+      />
     </div>
   );
 }

@@ -150,9 +150,19 @@ const authSlice = createSlice({
         state.loading = false;
         state.error = action.payload;
       })
+      .addCase(socialLogin.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
       .addCase(socialLogin.fulfilled, (state, action) => {
+        state.loading = false;
         state.user = action.payload.user;
         state.token = action.payload.token;
+        state.error = null;
+      })
+      .addCase(socialLogin.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload;
       })
       .addCase(updateProfile.fulfilled, (state, action) => {
         state.user = action.payload;

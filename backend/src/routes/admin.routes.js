@@ -14,6 +14,7 @@ const {
 } = require('../middleware/auth');
 const { handleValidation } = require('../middleware/validate');
 const { uploadMedia } = require('../middleware/upload');
+const { uploadLimiter } = require('../middleware/rateLimiter');
 const { logAdminAction } = require('../services/auditService');
 const { sendPasswordResetEmail } = require('../services/emailService');
 const { uploadFileToStorage, isSupabaseStorageConfigured } = require('../services/storageService');
@@ -90,6 +91,7 @@ function escapeCsvCell(value) {
 // ============================================================
 router.post(
   '/upload',
+  uploadLimiter,
   requireAdminRole('content_manager', 'social_media_manager'),
   uploadMedia.single('file'),
   async (req, res) => {
@@ -604,9 +606,9 @@ router.post('/media-platforms/sync', requireAdminRole('social_media_manager'), a
 });
 
 // ============================================================
-// PODCAST EPISODES
+// PODCAST EPISODES & AUDIO MEDITATIONS
 // ============================================================
-router.get('/podcast-episodes/list', requireAdminRole('social_media_manager', 'analytics_viewer'), async (_req, res, next) => {
+router.get('/podcast-episodes/list', requireAdminRole('content_manager', 'social_media_manager', 'analytics_viewer'), async (_req, res, next) => {
   try {
     const { rows } = await query(
       `SELECT p.*, u.username AS created_by_username
@@ -622,7 +624,7 @@ router.get('/podcast-episodes/list', requireAdminRole('social_media_manager', 'a
 
 router.post(
   '/podcast-episodes/create',
-  requireAdminRole('social_media_manager'),
+  requireAdminRole('content_manager', 'social_media_manager'),
   [
     body('title').trim().isLength({ min: 2, max: 255 }),
     body('audio_file_url').trim().notEmpty(),
@@ -665,7 +667,7 @@ router.post(
   }
 );
 
-router.put('/podcast-episodes/update/:id', requireAdminRole('social_media_manager'), async (req, res, next) => {
+router.put('/podcast-episodes/update/:id', requireAdminRole('content_manager', 'social_media_manager'), async (req, res, next) => {
   try {
     const existing = await query('SELECT * FROM podcast_episodes WHERE id = $1', [req.params.id]);
     if (!existing.rows.length) return res.status(404).json({ error: 'Podcast episode not found' });
@@ -702,7 +704,7 @@ router.put('/podcast-episodes/update/:id', requireAdminRole('social_media_manage
   }
 });
 
-router.delete('/podcast-episodes/delete/:id', requireAdminRole('social_media_manager'), async (req, res, next) => {
+router.delete('/podcast-episodes/delete/:id', requireAdminRole('content_manager', 'social_media_manager'), async (req, res, next) => {
   try {
     const { rows } = await query('DELETE FROM podcast_episodes WHERE id = $1 RETURNING id, title', [req.params.id]);
     if (!rows.length) return res.status(404).json({ error: 'Podcast episode not found' });

@@ -10,6 +10,7 @@ import {
   Flag,
   ShieldCheck,
   Music,
+  Headphones,
   CalendarDays,
   HeartHandshake
 } from 'lucide-react';
@@ -33,6 +34,7 @@ import AdminDashboardOverview from '../components/admin/AdminDashboardOverview';
 import AdminDevotionalsManager from '../components/admin/AdminDevotionalsManager';
 import AdminAnnouncementsManager from '../components/admin/AdminAnnouncementsManager';
 import AdminSocialMediaManager from '../components/admin/AdminSocialMediaManager';
+import AdminAudioMeditationsManager from '../components/admin/AdminAudioMeditationsManager';
 import AdminMediaLibraryManager from '../components/admin/AdminMediaLibraryManager';
 import AdminEventsManager from '../components/admin/AdminEventsManager';
 import AdminGroupsManager from '../components/admin/AdminGroupsManager';
@@ -79,6 +81,7 @@ export default function AdminPage() {
       list.push({ id: 'social', label: 'Social & Podcasts', icon: Radio });
     }
     if (canManageContent || canManageSocial || role === 'analytics_viewer') {
+      list.push({ id: 'meditations', label: 'Audio Meditations', icon: Headphones });
       list.push({ id: 'media', label: 'Music & Videos', icon: Music });
     }
     if (isSuper) {
@@ -107,10 +110,10 @@ export default function AdminPage() {
     }
     if (canManageSocial || role === 'analytics_viewer') {
       dispatch(fetchMediaPlatforms());
-      dispatch(fetchPodcastEpisodes());
       dispatch(fetchSocialLinks());
     }
     if (canManageContent || canManageSocial || role === 'analytics_viewer') {
+      dispatch(fetchPodcastEpisodes());
       dispatch(fetchAdminWorshipSongs());
     }
     if (isSuper) {
@@ -175,6 +178,13 @@ export default function AdminPage() {
           episodes={podcastEpisodes}
           links={socialLinks}
           canEdit={canManageSocial}
+          canEditEpisodes={canManageContent || canManageSocial}
+        />
+      )}
+      {tab === 'meditations' && (
+        <AdminAudioMeditationsManager
+          episodes={podcastEpisodes}
+          canEdit={canManageContent || canManageSocial}
         />
       )}
       {tab === 'media' && (

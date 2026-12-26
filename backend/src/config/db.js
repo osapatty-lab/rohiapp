@@ -4,9 +4,11 @@ const env = require('./env');
 const pool = new Pool({
   connectionString: env.databaseUrl,
   ssl: env.nodeEnv === 'production' ? { rejectUnauthorized: false } : false,
-  max: 20,
-  idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 5000
+  max: env.pgPoolMax,
+  idleTimeoutMillis: 20000,
+  connectionTimeoutMillis: 10000,
+  statement_timeout: 15000,
+  keepAlive: true
 });
 
 pool.on('error', (err) => {

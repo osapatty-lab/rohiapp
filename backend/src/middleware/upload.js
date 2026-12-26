@@ -59,6 +59,10 @@ const mediaFileFilter = (_req, file, cb) => {
     'audio/wav',
     'audio/x-wav',
     'audio/ogg',
+    'audio/mp4',
+    'audio/x-m4a',
+    'audio/aac',
+    'audio/webm',
     'video/mp4',
     'video/webm',
     'image/jpeg',
@@ -69,7 +73,7 @@ const mediaFileFilter = (_req, file, cb) => {
   if (allowed.includes(file.mimetype)) {
     cb(null, true);
   } else {
-    const err = new Error('Only MP3, WAV, OGG audio, MP4/WebM video, or JPEG/PNG/WebP/GIF images are allowed');
+    const err = new Error('Only MP3, WAV, OGG, M4A, AAC audio, MP4/WebM video, or JPEG/PNG/WebP/GIF images are allowed');
     err.status = 400;
     cb(err);
   }

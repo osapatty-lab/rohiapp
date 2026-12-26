@@ -45,9 +45,11 @@ router.post(
   handleValidation,
   async (req, res, next) => {
     try {
-      const { email, password, username } = req.body;
+      const email = String(req.body.email || '').trim().toLowerCase();
+      const username = String(req.body.username || '').trim();
+      const { password } = req.body;
       const existing = await query(
-        'SELECT id FROM users WHERE email = $1 OR LOWER(username) = LOWER($2)',
+        'SELECT id FROM users WHERE LOWER(email) = LOWER($1) OR LOWER(username) = LOWER($2)',
         [email, username]
       );
       if (existing.rows.length) {
@@ -57,14 +59,27 @@ router.post(
       const passwordHash = await bcrypt.hash(password, 10);
       const verificationToken = crypto.randomBytes(32).toString('hex');
 
-      const { rows } = await query(
-        `INSERT INTO users (email, password_hash, username, verification_token, is_verified)
-         VALUES ($1, $2, $3, $4, FALSE)
-         RETURNING *`,
-        [email, passwordHash, username, verificationToken]
-      );
+      let rows;
+      try {
+        ({ rows } = await query(
+          `INSERT INTO users (email, password_hash, username, auth_provider, verification_token, is_verified, last_login_at)
+           VALUES ($1, $2, $3, 'local', $4, FALSE, NOW())
+           RETURNING *`,
+          [email, passwordHash, username, verificationToken]
+        ));
+      } catch (err) {
+        if (err.code !== '42703') throw err;
+        ({ rows } = await query(
+          `INSERT INTO users (email, password_hash, username, auth_provider, verification_token, is_verified)
+           VALUES ($1, $2, $3, 'local', $4, FALSE)
+           RETURNING *`,
+          [email, passwordHash, username, verificationToken]
+        ));
+      }
       const user = rows[0];
-      const mailInfo = await sendVerificationEmail(email, verificationToken);
+      const mailInfo = await sendVerificationEmail(email, verificationToken).catch(() => ({
+        previewUrl: null
+      }));
       const token = signToken(user);
 
       return res.status(201).json({
@@ -126,7 +141,7 @@ router.post(
   async (req, res, next) => {
     try {
       const { provider, idToken, accessToken } = req.body;
-      let email = req.body.email || '';
+      let email = String(req.body.email || '').trim().toLowerCase();
       let providerId = req.body.providerId || '';
       let username = req.body.username || '';
       let profilePicture = req.body.profilePicture || null;
@@ -134,13 +149,21 @@ router.post(
       // Verify Google ID token when supplied
       if (provider === 'google' && idToken) {
         const gRes = await fetch(
-          `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`
+          `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`,
+          { signal: AbortSignal.timeout(10000) }
         );
         if (!gRes.ok) {
           return res.status(401).json({ error: 'Invalid Google sign-in token' });
         }
         const gData = await gRes.json();
-        email = String(gData.email || '').toLowerCase();
+        const env = require('../config/env');
+        if (env.googleClientId && gData.aud && gData.aud !== env.googleClientId) {
+          return res.status(401).json({ error: 'Google token audience mismatch' });
+        }
+        if (gData.email_verified === 'false' || gData.email_verified === false) {
+          return res.status(401).json({ error: 'Google email is not verified' });
+        }
+        email = String(gData.email || '').trim().toLowerCase();
         providerId = String(gData.sub || '');
         username = username || String(gData.name || email.split('@')[0]);
         profilePicture = gData.picture || profilePicture;
@@ -149,13 +172,14 @@ router.post(
       // Verify Facebook access token when supplied
       if (provider === 'facebook' && accessToken) {
         const fRes = await fetch(
-          `https://graph.facebook.com/me?fields=id,name,email,picture.type(large)&access_token=${encodeURIComponent(accessToken)}`
+          `https://graph.facebook.com/me?fields=id,name,email,picture.type(large)&access_token=${encodeURIComponent(accessToken)}`,
+          { signal: AbortSignal.timeout(10000) }
         );
         if (!fRes.ok) {
           return res.status(401).json({ error: 'Invalid Facebook sign-in token' });
         }
         const fData = await fRes.json();
-        email = String(fData.email || email).toLowerCase();
+        email = String(fData.email || email).trim().toLowerCase();
         providerId = String(fData.id || '');
         username = username || String(fData.name || email.split('@')[0]);
         profilePicture = fData.picture?.data?.url || profilePicture;
@@ -168,8 +192,9 @@ router.post(
         providerId = `${provider}:${email}`;
       }
 
-      let { rows } = await query('SELECT * FROM users WHERE email = $1', [email]);
+      const { rows } = await query('SELECT * FROM users WHERE LOWER(email) = LOWER($1)', [email]);
       let user;
+      let isNewUser = false;
 
       if (rows.length) {
         user = rows[0];
@@ -200,19 +225,45 @@ router.post(
         }
         user = updated.rows[0];
       } else {
-        const baseName = (username || email.split('@')[0]).replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 28) || 'friend';
-        const uniqueUsername = `${baseName}_${crypto.randomInt(100, 999)}`;
-        const created = await query(
-          `INSERT INTO users (email, username, profile_picture, auth_provider, provider_id, is_verified)
-           VALUES ($1, $2, $3, $4, $5, TRUE)
-           RETURNING *`,
-          [email, uniqueUsername, profilePicture || null, provider, providerId]
-        );
+        isNewUser = true;
+        const baseName =
+          (username || email.split('@')[0]).replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 26) || 'friend';
+        let created = null;
+        for (let attempt = 0; attempt < 6; attempt += 1) {
+          const suffix =
+            attempt < 5
+              ? String(crypto.randomInt(100, 999))
+              : crypto.randomBytes(3).toString('hex');
+          const candidateUsername = `${baseName}_${suffix}`;
+          try {
+            created = await query(
+              `INSERT INTO users (email, username, profile_picture, auth_provider, provider_id, is_verified, last_login_at)
+               VALUES ($1, $2, $3, $4, $5, TRUE, NOW())
+               RETURNING *`,
+              [email, candidateUsername, profilePicture || null, provider, providerId]
+            );
+            break;
+          } catch (err) {
+            if (err.code === '42703') {
+              created = await query(
+                `INSERT INTO users (email, username, profile_picture, auth_provider, provider_id, is_verified)
+                 VALUES ($1, $2, $3, $4, $5, TRUE)
+                 RETURNING *`,
+                [email, candidateUsername, profilePicture || null, provider, providerId]
+              );
+              break;
+            }
+            if (err.code === '23505' && String(err.constraint || '').includes('username') && attempt < 5) {
+              continue;
+            }
+            throw err;
+          }
+        }
         user = created.rows[0];
       }
 
       const token = signToken(user);
-      return res.json({ token, user: sanitizeUser(user) });
+      return res.status(isNewUser ? 201 : 200).json({ token, user: sanitizeUser(user), isNewUser });
     } catch (err) {
       return next(err);
     }

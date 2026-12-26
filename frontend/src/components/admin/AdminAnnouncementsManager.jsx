@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { Plus, Pencil, Trash2, Eye, Upload, ExternalLink } from 'lucide-react';
-import api, { resolveMediaUrl, normalizeHref, isInternalRoute } from '../../services/api';
+import { resolveMediaUrl, normalizeHref, isInternalRoute } from '../../services/api';
+import { uploadAdminFile } from '../../services/uploadService';
+import UploadProgressBar from '../common/UploadProgressBar';
 import {
   createAnnouncement,
   updateAnnouncement,
@@ -41,20 +43,32 @@ export default function AdminAnnouncementsManager({ announcements = [], canEdit 
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(null);
+  const abortRef = useRef(null);
 
   const handleImageUpload = async (file) => {
     if (!file) return;
+    if (abortRef.current) abortRef.current.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setUploading(true);
     try {
-      const fd = new FormData();
-      fd.append('file', file);
-      const res = await api.post('/admin/upload', fd);
-      setForm((prev) => ({ ...prev, image_url: res.data.url }));
+      const data = await uploadAdminFile(file, {
+        signal: controller.signal,
+        onProgress: (p) => setUploadProgress(p)
+      });
+      setForm((prev) => ({ ...prev, image_url: data.fullUrl || data.url }));
       dispatch(addToast({ type: 'success', message: 'Image uploaded.' }));
     } catch (err) {
-      dispatch(addToast({ type: 'error', message: err.response?.data?.error || 'Upload failed.' }));
+      if (err.code === 'ERR_CANCELED') {
+        dispatch(addToast({ type: 'info', message: 'Upload canceled.' }));
+      } else {
+        dispatch(addToast({ type: 'error', message: err.response?.data?.error || 'Upload failed.' }));
+      }
     } finally {
       setUploading(false);
+      setTimeout(() => setUploadProgress(null), 900);
+      abortRef.current = null;
     }
   };
 
@@ -148,13 +162,19 @@ export default function AdminAnnouncementsManager({ announcements = [], canEdit 
           <textarea rows={3} required placeholder="Announcement content..." value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} className="input" />
 
           <div className="grid gap-4 md:grid-cols-2">
-            <div className="flex gap-2">
-              <input type="text" placeholder="Image URL or upload" value={form.image_url} onChange={(e) => setForm({ ...form, image_url: e.target.value })} className="input" />
-              <label className="btn-secondary shrink-0 cursor-pointer px-3 text-xs">
-                <Upload className="h-4 w-4" />
-                {uploading ? '...' : 'Image'}
-                <input type="file" accept="image/*" className="hidden" onChange={(e) => handleImageUpload(e.target.files?.[0])} />
-              </label>
+            <div className="space-y-2">
+              <div className="flex gap-2">
+                <input type="text" placeholder="Image URL or upload" value={form.image_url} onChange={(e) => setForm({ ...form, image_url: e.target.value })} className="input" />
+                <label className="btn-secondary shrink-0 cursor-pointer px-3 text-xs">
+                  <Upload className="h-4 w-4" />
+                  {uploading ? 'Uploading' : 'Image'}
+                  <input type="file" accept="image/*" className="hidden" disabled={uploading} onChange={(e) => { handleImageUpload(e.target.files?.[0]); e.target.value = ''; }} />
+                </label>
+              </div>
+              <UploadProgressBar
+                progress={uploadProgress}
+                onCancel={() => abortRef.current?.abort()}
+              />
             </div>
             <div className="space-y-1.5">
               <input type="text" placeholder="Link URL (/events, /worship, or https://...)" value={form.link_url} onChange={(e) => setForm({ ...form, link_url: e.target.value })} className="input" />

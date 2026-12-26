@@ -1,14 +1,11 @@
 import React, { useState } from 'react';
 import { useDispatch } from 'react-redux';
-import { Plus, Pencil, Trash2, Upload, Radio, Link2, Code2, Globe } from 'lucide-react';
-import api from '../../services/api';
+import { Plus, Pencil, Trash2, Radio, Link2, Code2, Globe } from 'lucide-react';
+import AdminAudioMeditationsManager from './AdminAudioMeditationsManager';
 import {
   createMediaPlatform,
   updateMediaPlatform,
   deleteMediaPlatform,
-  createPodcastEpisode,
-  updatePodcastEpisode,
-  deletePodcastEpisode,
   createSocialLink,
   updateSocialLink,
   deleteSocialLink
@@ -46,7 +43,8 @@ export default function AdminSocialMediaManager({
   platforms = [],
   episodes = [],
   links = [],
-  canEdit = true
+  canEdit = true,
+  canEditEpisodes = canEdit
 }) {
   const dispatch = useDispatch();
   const [section, setSection] = useState('platforms');
@@ -61,20 +59,6 @@ export default function AdminSocialMediaManager({
   });
   const [editingPlatformId, setEditingPlatformId] = useState(null);
 
-  // Podcast episode form state
-  const [epForm, setEpForm] = useState({
-    title: '',
-    description: '',
-    audio_file_url: '',
-    cover_image_url: '',
-    category_tags: '',
-    duration: 0,
-    publish_date: '',
-    is_published: false
-  });
-  const [editingEpId, setEditingEpId] = useState(null);
-  const [uploadingAudio, setUploadingAudio] = useState(false);
-
   // Social link form state
   const [lForm, setLForm] = useState({
     platform_name: 'youtube',
@@ -84,36 +68,6 @@ export default function AdminSocialMediaManager({
     is_active: true
   });
   const [editingLinkId, setEditingLinkId] = useState(null);
-
-  const detectAudioDuration = (fileOrUrl) => {
-    const audio = new Audio();
-    audio.preload = 'metadata';
-    const isBlob = fileOrUrl instanceof File;
-    const src = isBlob ? URL.createObjectURL(fileOrUrl) : fileOrUrl;
-    audio.src = src;
-    audio.onloadedmetadata = () => {
-      const secs = Math.round(audio.duration || 0);
-      if (secs > 0) setEpForm((prev) => ({ ...prev, duration: secs }));
-      if (isBlob) URL.revokeObjectURL(src);
-    };
-  };
-
-  const handleAudioUpload = async (file) => {
-    if (!file) return;
-    detectAudioDuration(file);
-    setUploadingAudio(true);
-    try {
-      const fd = new FormData();
-      fd.append('file', file);
-      const res = await api.post('/admin/upload', fd);
-      setEpForm((prev) => ({ ...prev, audio_file_url: res.data.url }));
-      dispatch(addToast({ type: 'success', message: `${file.name} uploaded.` }));
-    } catch (err) {
-      dispatch(addToast({ type: 'error', message: err.response?.data?.error || 'Audio upload failed.' }));
-    } finally {
-      setUploadingAudio(false);
-    }
-  };
 
   const handleSavePlatform = async (e) => {
     e.preventDefault();
@@ -148,39 +102,6 @@ export default function AdminSocialMediaManager({
       });
     } else {
       dispatch(addToast({ type: 'error', message: res.payload || 'Failed to save platform.' }));
-    }
-  };
-
-  const handleSaveEpisode = async (e) => {
-    e.preventDefault();
-    const payload = {
-      ...epForm,
-      duration: Number(epForm.duration) || 0,
-      publish_date: epForm.publish_date ? new Date(epForm.publish_date).toISOString() : null,
-      category_tags: epForm.category_tags
-        .split(',')
-        .map((t) => t.trim())
-        .filter(Boolean)
-    };
-    const res = editingEpId
-      ? await dispatch(updatePodcastEpisode({ id: editingEpId, data: payload }))
-      : await dispatch(createPodcastEpisode(payload));
-
-    if (res.meta.requestStatus === 'fulfilled') {
-      dispatch(addToast({ type: 'success', message: editingEpId ? 'Episode updated.' : 'Episode created.' }));
-      setEditingEpId(null);
-      setEpForm({
-        title: '',
-        description: '',
-        audio_file_url: '',
-        cover_image_url: '',
-        category_tags: '',
-        duration: 0,
-        publish_date: '',
-        is_published: false
-      });
-    } else {
-      dispatch(addToast({ type: 'error', message: res.payload || 'Failed to save episode.' }));
     }
   };
 
@@ -337,114 +258,9 @@ export default function AdminSocialMediaManager({
         </div>
       )}
 
-      {/* PODCAST EPISODES */}
+      {/* PODCAST EPISODES & AUDIO MEDITATIONS (reuses shared manager) */}
       {section === 'podcasts' && (
-        <div className="space-y-6">
-          {canEdit && (
-            <form onSubmit={handleSaveEpisode} className="card space-y-4 p-6">
-              <div className="flex items-center justify-between">
-                <h2 className="flex items-center gap-2 text-base font-bold">
-                  <Plus className="h-4 w-4 text-primary" />
-                  {editingEpId ? `Edit Episode #${editingEpId}` : 'Add Podcast Episode'}
-                </h2>
-                {editingEpId && (
-                  <button type="button" onClick={() => setEditingEpId(null)} className="btn-secondary py-1 text-xs">Cancel</button>
-                )}
-              </div>
-              <div className="grid gap-4 md:grid-cols-2">
-                <input type="text" required placeholder="Episode title" value={epForm.title} onChange={(e) => setEpForm({ ...epForm, title: e.target.value })} className="input" />
-                <input type="text" placeholder="Category tags (comma-separated)" value={epForm.category_tags} onChange={(e) => setEpForm({ ...epForm, category_tags: e.target.value })} className="input" />
-              </div>
-              <textarea rows={2} placeholder="Episode description..." value={epForm.description} onChange={(e) => setEpForm({ ...epForm, description: e.target.value })} className="input" />
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="flex gap-2">
-                  <input type="text" required placeholder="Audio file URL (auto-detects duration)" value={epForm.audio_file_url} onChange={(e) => setEpForm({ ...epForm, audio_file_url: e.target.value })} onBlur={(e) => e.target.value && detectAudioDuration(e.target.value)} className="input" />
-                  <label className="btn-secondary shrink-0 cursor-pointer px-3 text-xs">
-                    <Upload className="h-4 w-4" />
-                    {uploadingAudio ? '...' : 'Audio'}
-                    <input type="file" accept=".mp3,.wav,audio/mpeg,audio/wav" className="hidden" onChange={(e) => handleAudioUpload(e.target.files?.[0])} />
-                  </label>
-                </div>
-                <input type="text" placeholder="Cover art URL" value={epForm.cover_image_url} onChange={(e) => setEpForm({ ...epForm, cover_image_url: e.target.value })} className="input" />
-              </div>
-              <div className="grid gap-4 md:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-500">Duration (seconds — auto-detected on upload)</label>
-                  <input type="number" min="0" value={epForm.duration} onChange={(e) => setEpForm({ ...epForm, duration: e.target.value })} className="input" />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-500">Publish Schedule</label>
-                  <input type="datetime-local" value={epForm.publish_date} onChange={(e) => setEpForm({ ...epForm, publish_date: e.target.value })} className="input" />
-                </div>
-              </div>
-              <div className="flex items-center justify-between">
-                <label className="inline-flex items-center gap-2 text-sm">
-                  <input type="checkbox" checked={epForm.is_published} onChange={(e) => setEpForm({ ...epForm, is_published: e.target.checked })} className="rounded border-slate-300 text-primary" />
-                  Published
-                </label>
-                <button type="submit" className="btn-primary">{editingEpId ? 'Update Episode' : 'Save Episode'}</button>
-              </div>
-            </form>
-          )}
-
-          <div className="card overflow-x-auto p-4">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 text-xs uppercase text-slate-400 dark:border-darkborder">
-                <tr>
-                  <th className="py-2 pr-4">Title</th>
-                  <th className="py-2 pr-4">Duration</th>
-                  <th className="py-2 pr-4">Publish Date</th>
-                  <th className="py-2 pr-4">Status</th>
-                  {canEdit && <th className="py-2">Actions</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {episodes.map((ep) => (
-                  <tr key={ep.id} className="border-b border-slate-100 dark:border-slate-800/60">
-                    <td className="py-2.5 pr-4 font-semibold">{ep.title}</td>
-                    <td className="py-2.5 pr-4 text-xs text-slate-500">{formatDuration(ep.duration)}</td>
-                    <td className="py-2.5 pr-4 text-xs text-slate-500">{ep.publish_date ? new Date(ep.publish_date).toLocaleDateString() : '—'}</td>
-                    <td className="py-2.5 pr-4">
-                      <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${ep.is_published ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
-                        {ep.is_published ? 'Published' : 'Draft'}
-                      </span>
-                    </td>
-                    {canEdit && (
-                      <td className="py-2.5 flex gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingEpId(ep.id);
-                            setEpForm({
-                              title: ep.title,
-                              description: ep.description || '',
-                              audio_file_url: ep.audio_file_url || '',
-                              cover_image_url: ep.cover_image_url || '',
-                              category_tags: Array.isArray(ep.category_tags) ? ep.category_tags.join(', ') : '',
-                              duration: ep.duration || 0,
-                              publish_date: ep.publish_date ? new Date(ep.publish_date).toISOString().slice(0, 16) : '',
-                              is_published: Boolean(ep.is_published)
-                            });
-                          }}
-                          className="btn-secondary py-1 px-2 text-xs"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => window.confirm('Delete episode?') && dispatch(deletePodcastEpisode(ep.id))}
-                          className="btn-secondary py-1 px-2 text-xs text-rose-600"
-                        >
-                          Delete
-                        </button>
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <AdminAudioMeditationsManager episodes={episodes} canEdit={canEditEpisodes} />
       )}
 
       {/* SOCIAL LINKS */}

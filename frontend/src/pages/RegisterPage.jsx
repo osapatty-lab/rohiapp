@@ -1,19 +1,31 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { UserPlus } from 'lucide-react';
-import { registerUser } from '../store/slices/authSlice';
+import { Eye, EyeOff, UserPlus } from 'lucide-react';
+import { registerUser, clearAuthError } from '../store/slices/authSlice';
 import { addToast } from '../store/slices/uiSlice';
+import SocialAuthModal from '../components/auth/SocialAuthModal';
 
 export default function RegisterPage() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { loading, error } = useSelector((state) => state.auth);
   const [form, setForm] = useState({ username: '', email: '', password: '' });
+  const [showPassword, setShowPassword] = useState(false);
+  const [socialProvider, setSocialProvider] = useState(null);
+
+  useEffect(() => {
+    dispatch(clearAuthError());
+  }, [dispatch]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const res = await dispatch(registerUser(form));
+    const payload = {
+      username: form.username.trim(),
+      email: form.email.trim().toLowerCase(),
+      password: form.password
+    };
+    const res = await dispatch(registerUser(payload));
     if (registerUser.fulfilled.match(res)) {
       dispatch(addToast({ type: 'success', message: 'Account created! Verify your email to unlock all features.' }));
       navigate('/');
@@ -47,6 +59,7 @@ export default function RegisterPage() {
               type="text"
               required
               minLength={3}
+              autoComplete="username"
               value={form.username}
               onChange={(e) => setForm({ ...form, username: e.target.value })}
               className="input"
@@ -59,6 +72,7 @@ export default function RegisterPage() {
               id="reg-email"
               type="email"
               required
+              autoComplete="email"
               value={form.email}
               onChange={(e) => setForm({ ...form, email: e.target.value })}
               className="input"
@@ -67,16 +81,28 @@ export default function RegisterPage() {
           </div>
           <div>
             <label htmlFor="reg-password" className="mb-1 block text-xs font-bold">Password (min 8 characters)</label>
-            <input
-              id="reg-password"
-              type="password"
-              required
-              minLength={8}
-              value={form.password}
-              onChange={(e) => setForm({ ...form, password: e.target.value })}
-              className="input"
-              placeholder="Create a strong password"
-            />
+            <div className="relative">
+              <input
+                id="reg-password"
+                type={showPassword ? 'text' : 'password'}
+                required
+                minLength={8}
+                autoComplete="new-password"
+                value={form.password}
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
+                className="input pr-11"
+                placeholder="Create a strong password"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-pressed={showPassword}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-ink dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+              </button>
+            </div>
           </div>
 
           <button type="submit" disabled={loading} className="btn-accent w-full">
@@ -85,6 +111,21 @@ export default function RegisterPage() {
           </button>
         </form>
 
+        <div className="my-5 flex items-center gap-3 text-xs text-slate-400">
+          <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
+          <span>or sign up with</span>
+          <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <button type="button" onClick={() => setSocialProvider('google')} className="btn-secondary text-xs">
+            Google
+          </button>
+          <button type="button" onClick={() => setSocialProvider('facebook')} className="btn-secondary text-xs">
+            Facebook
+          </button>
+        </div>
+
         <p className="mt-6 text-center text-xs text-slate-500">
           Already have an account?{' '}
           <Link to="/login" className="font-bold text-primary hover:underline">
@@ -92,6 +133,13 @@ export default function RegisterPage() {
           </Link>
         </p>
       </div>
+
+      <SocialAuthModal
+        provider={socialProvider}
+        mode="signup"
+        onClose={() => setSocialProvider(null)}
+        onSuccess={() => navigate('/', { replace: true })}
+      />
     </div>
   );
 }

@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { Music, Video, Upload, Plus, Pencil, Trash2 } from 'lucide-react';
-import api, { resolveMediaUrl, getYouTubeEmbedUrl } from '../../services/api';
+import { resolveMediaUrl, getYouTubeEmbedUrl } from '../../services/api';
+import { uploadAdminFile } from '../../services/uploadService';
+import UploadProgressBar from '../common/UploadProgressBar';
 import {
   createAdminWorshipSong,
   updateAdminWorshipSong,
@@ -33,6 +35,8 @@ export default function AdminMediaLibraryManager({ songs = [], canEdit = true })
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
   const [uploadingField, setUploadingField] = useState(null);
+  const [uploadProgress, setUploadProgress] = useState(null);
+  const abortRef = useRef(null);
 
   const detectDuration = (file, kind) => {
     const el = document.createElement(kind === 'video' ? 'video' : 'audio');
@@ -49,17 +53,27 @@ export default function AdminMediaLibraryManager({ songs = [], canEdit = true })
   const handleUpload = async (field, file, kind) => {
     if (!file) return;
     if (kind === 'audio' || kind === 'video') detectDuration(file, kind);
+    if (abortRef.current) abortRef.current.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setUploadingField(field);
     try {
-      const fd = new FormData();
-      fd.append('file', file);
-      const res = await api.post('/admin/upload', fd);
-      setForm((prev) => ({ ...prev, [field]: res.data.fullUrl || res.data.url }));
+      const data = await uploadAdminFile(file, {
+        signal: controller.signal,
+        onProgress: (p) => setUploadProgress(p)
+      });
+      setForm((prev) => ({ ...prev, [field]: data.fullUrl || data.url }));
       dispatch(addToast({ type: 'success', message: `${file.name} uploaded successfully.` }));
     } catch (err) {
-      dispatch(addToast({ type: 'error', message: err.response?.data?.error || 'Upload failed.' }));
+      if (err.code === 'ERR_CANCELED') {
+        dispatch(addToast({ type: 'info', message: 'Upload canceled.' }));
+      } else {
+        dispatch(addToast({ type: 'error', message: err.response?.data?.error || 'Upload failed.' }));
+      }
     } finally {
       setUploadingField(null);
+      setTimeout(() => setUploadProgress(null), 900);
+      abortRef.current = null;
     }
   };
 
@@ -181,9 +195,13 @@ export default function AdminMediaLibraryManager({ songs = [], canEdit = true })
                   {uploadingField === 'audio_url' ? '...' : 'Upload'}
                   <input
                     type="file"
-                    accept=".mp3,.wav,.ogg,audio/mpeg,audio/wav,audio/ogg"
+                    accept=".mp3,.wav,.ogg,.m4a,.aac,audio/mpeg,audio/wav,audio/ogg,audio/mp4,audio/x-m4a,audio/aac"
                     className="hidden"
-                    onChange={(e) => handleUpload('audio_url', e.target.files?.[0], 'audio')}
+                    disabled={Boolean(uploadingField)}
+                    onChange={(e) => {
+                      handleUpload('audio_url', e.target.files?.[0], 'audio');
+                      e.target.value = '';
+                    }}
                   />
                 </label>
               </div>
@@ -209,7 +227,11 @@ export default function AdminMediaLibraryManager({ songs = [], canEdit = true })
                     type="file"
                     accept=".mp4,.webm,video/mp4,video/webm"
                     className="hidden"
-                    onChange={(e) => handleUpload('video_url', e.target.files?.[0], 'video')}
+                    disabled={Boolean(uploadingField)}
+                    onChange={(e) => {
+                      handleUpload('video_url', e.target.files?.[0], 'video');
+                      e.target.value = '';
+                    }}
                   />
                 </label>
               </div>
@@ -232,7 +254,11 @@ export default function AdminMediaLibraryManager({ songs = [], canEdit = true })
                   type="file"
                   accept="image/*"
                   className="hidden"
-                  onChange={(e) => handleUpload('cover_url', e.target.files?.[0], 'image')}
+                  disabled={Boolean(uploadingField)}
+                  onChange={(e) => {
+                    handleUpload('cover_url', e.target.files?.[0], 'image');
+                    e.target.value = '';
+                  }}
                 />
               </label>
             </div>
@@ -245,6 +271,11 @@ export default function AdminMediaLibraryManager({ songs = [], canEdit = true })
               className="input"
             />
           </div>
+
+          <UploadProgressBar
+            progress={uploadProgress}
+            onCancel={() => abortRef.current?.abort()}
+          />
 
           {(form.audio_url || form.video_url) && (
             <div className="grid gap-3 rounded-xl bg-surface p-3 dark:bg-darkbg md:grid-cols-2">

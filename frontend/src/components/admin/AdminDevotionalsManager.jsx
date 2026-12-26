@@ -15,7 +15,8 @@ import {
   Quote,
   Search
 } from 'lucide-react';
-import api from '../../services/api';
+import { uploadAdminFile } from '../../services/uploadService';
+import UploadProgressBar from '../common/UploadProgressBar';
 import {
   createAdminDevotion,
   updateAdminDevotion,
@@ -55,6 +56,8 @@ export default function AdminDevotionalsManager({ devotions = [], canEdit = true
   const [viewMode, setViewMode] = useState('grid');
   const [preview, setPreview] = useState(false);
   const [uploadingField, setUploadingField] = useState(null);
+  const [uploadProgress, setUploadProgress] = useState(null);
+  const abortRef = useRef(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
 
@@ -79,19 +82,27 @@ export default function AdminDevotionalsManager({ devotions = [], canEdit = true
 
   const handleUpload = async (field, file) => {
     if (!file) return;
+    if (abortRef.current) abortRef.current.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setUploadingField(field);
     try {
-      const fd = new FormData();
-      fd.append('file', file);
-      const res = await api.post('/admin/upload', fd, {
-        headers: { 'Content-Type': 'multipart/form-data' }
+      const data = await uploadAdminFile(file, {
+        signal: controller.signal,
+        onProgress: (p) => setUploadProgress(p)
       });
-      setForm((prev) => ({ ...prev, [field]: res.data.url }));
+      setForm((prev) => ({ ...prev, [field]: data.fullUrl || data.url }));
       dispatch(addToast({ type: 'success', message: `${file.name} uploaded.` }));
     } catch (err) {
-      dispatch(addToast({ type: 'error', message: err.response?.data?.error || 'Upload failed.' }));
+      if (err.code === 'ERR_CANCELED') {
+        dispatch(addToast({ type: 'info', message: 'Upload canceled.' }));
+      } else {
+        dispatch(addToast({ type: 'error', message: err.response?.data?.error || 'Upload failed.' }));
+      }
     } finally {
       setUploadingField(null);
+      setTimeout(() => setUploadProgress(null), 900);
+      abortRef.current = null;
     }
   };
 
@@ -280,13 +291,13 @@ export default function AdminDevotionalsManager({ devotions = [], canEdit = true
 
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-2">
-                  <label className="block text-xs font-semibold text-slate-500">Audio File (MP3 / WAV, max 50MB)</label>
+                  <label className="block text-xs font-semibold text-slate-500">Audio File (MP3 / WAV / M4A / OGG, max 50MB)</label>
                   <div className="flex gap-2">
                     <input type="text" placeholder="Audio URL or upload file" value={form.audio_url} onChange={(e) => setForm({ ...form, audio_url: e.target.value })} className="input" />
                     <label className="btn-secondary shrink-0 cursor-pointer px-3 text-xs">
                       <Upload className="h-4 w-4" aria-hidden="true" />
-                      {uploadingField === 'audio_url' ? '...' : 'Upload'}
-                      <input type="file" accept=".mp3,.wav,audio/mpeg,audio/wav" className="hidden" onChange={(e) => handleUpload('audio_url', e.target.files?.[0])} />
+                      {uploadingField === 'audio_url' ? 'Uploading' : 'Upload'}
+                      <input type="file" accept=".mp3,.wav,.ogg,.m4a,.aac,audio/mpeg,audio/wav,audio/ogg,audio/mp4,audio/x-m4a,audio/aac" className="hidden" disabled={Boolean(uploadingField)} onChange={(e) => { handleUpload('audio_url', e.target.files?.[0]); e.target.value = ''; }} />
                     </label>
                   </div>
                 </div>
@@ -296,12 +307,17 @@ export default function AdminDevotionalsManager({ devotions = [], canEdit = true
                     <input type="text" placeholder="Video URL or upload file" value={form.video_url} onChange={(e) => setForm({ ...form, video_url: e.target.value })} className="input" />
                     <label className="btn-secondary shrink-0 cursor-pointer px-3 text-xs">
                       <Upload className="h-4 w-4" aria-hidden="true" />
-                      {uploadingField === 'video_url' ? '...' : 'Upload'}
-                      <input type="file" accept=".mp4,.webm,video/mp4,video/webm" className="hidden" onChange={(e) => handleUpload('video_url', e.target.files?.[0])} />
+                      {uploadingField === 'video_url' ? 'Uploading' : 'Upload'}
+                      <input type="file" accept=".mp4,.webm,video/mp4,video/webm" className="hidden" disabled={Boolean(uploadingField)} onChange={(e) => { handleUpload('video_url', e.target.files?.[0]); e.target.value = ''; }} />
                     </label>
                   </div>
                 </div>
               </div>
+
+              <UploadProgressBar
+                progress={uploadProgress}
+                onCancel={() => abortRef.current?.abort()}
+              />
 
               <div className="grid gap-4 md:grid-cols-3">
                 <input type="text" placeholder="Prayer request section" value={form.prayer_request} onChange={(e) => setForm({ ...form, prayer_request: e.target.value })} className="input" />
