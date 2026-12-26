@@ -1,5 +1,5 @@
-const STATIC_CACHE = 'rohiapp-static-v2';
-const API_CACHE = 'rohiapp-api-v2';
+const STATIC_CACHE = 'rohiapp-static-v3';
+const API_CACHE = 'rohiapp-api-v3';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -62,20 +62,24 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-first for content-hashed immutable /assets/* bundles and offline MP3 tracks
+  // Cache-first for content-hashed /assets/* bundles and offline MP3 tracks
+  // NEVER cache or return text/html fallback responses for JS/CSS assets
   if ((url.origin === self.location.origin && url.pathname.startsWith('/assets/')) || url.pathname.endsWith('.mp3')) {
     event.respondWith(
-      caches.match(request).then(
-        (cached) =>
-          cached ||
-          fetch(request).then((response) => {
-            if (response.ok && response.status === 200) {
-              const clone = response.clone();
-              caches.open(STATIC_CACHE).then((cache) => cache.put(request, clone));
-            }
-            return response;
-          })
-      )
+      caches.match(request).then((cached) => {
+        const cachedType = cached?.headers?.get('content-type') || '';
+        if (cached && !cachedType.includes('text/html')) {
+          return cached;
+        }
+        return fetch(request).then((response) => {
+          const contentType = response.headers.get('content-type') || '';
+          if (response.ok && response.status === 200 && !contentType.includes('text/html')) {
+            const clone = response.clone();
+            caches.open(STATIC_CACHE).then((cache) => cache.put(request, clone));
+          }
+          return response;
+        });
+      })
     );
   }
 });
