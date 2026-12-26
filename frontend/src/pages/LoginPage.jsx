@@ -4,7 +4,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { Eye, EyeOff, LogIn } from 'lucide-react';
 import { loginUser, clearAuthError } from '../store/slices/authSlice';
 import { addToast } from '../store/slices/uiSlice';
-import SocialAuthModal from '../components/auth/SocialAuthModal';
+import GoogleSignInButton from '../components/auth/GoogleSignInButton';
 
 export default function LoginPage() {
   const dispatch = useDispatch();
@@ -16,7 +16,6 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(Boolean(savedEmail));
-  const [socialProvider, setSocialProvider] = useState(null);
 
   const destination = location.state?.from?.pathname || '/';
 
@@ -33,10 +32,6 @@ export default function LoginPage() {
       dispatch(addToast({ type: 'success', message: `Welcome back, @${res.payload.user.username}!` }));
       navigate(destination, { replace: true });
     }
-  };
-
-  const handleSocial = (provider) => {
-    setSocialProvider(provider);
   };
 
   return (
@@ -126,18 +121,11 @@ export default function LoginPage() {
 
         <div className="my-5 flex items-center gap-3 text-xs text-slate-400">
           <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
-          <span>or continue with</span>
+          <span>or continue with verified Google</span>
           <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <button type="button" onClick={() => handleSocial('google')} className="btn-secondary text-xs">
-            Google
-          </button>
-          <button type="button" onClick={() => handleSocial('facebook')} className="btn-secondary text-xs">
-            Facebook
-          </button>
-        </div>
+        <GoogleSignInButton mode="signin" onSuccess={() => navigate(destination, { replace: true })} />
 
         <p className="mt-6 text-center text-xs text-slate-500">
           New to RohiApp?{' '}
@@ -146,14 +134,6 @@ export default function LoginPage() {
           </Link>
         </p>
       </div>
-
-      <SocialAuthModal
-        provider={socialProvider}
-        defaultEmail={savedEmail}
-        mode="signin"
-        onClose={() => setSocialProvider(null)}
-        onSuccess={() => navigate(destination, { replace: true })}
-      />
     </div>
   );
 }

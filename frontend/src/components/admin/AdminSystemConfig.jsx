@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useDispatch } from 'react-redux';
-import { Save, Database, Shield, Palette, Bell, Wrench, Coins, Church, CreditCard } from 'lucide-react';
+import { Save, Database, Shield, Palette, Bell, Wrench, Coins, Church, CreditCard, Mail } from 'lucide-react';
+import api from '../../services/api';
 import { updateAdminSettings, createSystemBackup, fetchSystemStatus } from '../../store/slices/adminSlice';
 import { addToast } from '../../store/slices/uiSlice';
 
@@ -33,6 +34,17 @@ const DEFAULT_SETTINGS = {
     has_secret_key: false,
     categories: 'Tithe, Offering, Missions, Building Fund, Welfare',
     preset_amounts: '20, 50, 100, 200, 500'
+  },
+  oauth: {
+    google_client_id: ''
+  },
+  smtp: {
+    host: '',
+    port: 587,
+    user: '',
+    pass: '',
+    from: '',
+    has_pass: false
   }
 };
 
@@ -49,6 +61,8 @@ export default function AdminSystemConfig({ settings = {}, systemStatus }) {
   const [form, setForm] = useState(DEFAULT_SETTINGS);
   const [saving, setSaving] = useState(false);
   const [backingUp, setBackingUp] = useState(false);
+  const [testingEmail, setTestingEmail] = useState(false);
+  const [testEmailTo, setTestEmailTo] = useState('');
 
   useEffect(() => {
     const ps = settings.paystack || {};
@@ -67,6 +81,12 @@ export default function AdminSystemConfig({ settings = {}, systemStatus }) {
         secret_key: '',
         categories: Array.isArray(ps.categories) ? ps.categories.join(', ') : ps.categories || DEFAULT_SETTINGS.paystack.categories,
         preset_amounts: Array.isArray(ps.preset_amounts) ? ps.preset_amounts.join(', ') : ps.preset_amounts || DEFAULT_SETTINGS.paystack.preset_amounts
+      },
+      oauth: { ...DEFAULT_SETTINGS.oauth, ...(settings.oauth || {}) },
+      smtp: {
+        ...DEFAULT_SETTINGS.smtp,
+        ...(settings.smtp || {}),
+        pass: ''
       }
     });
   }, [settings]);
@@ -92,6 +112,18 @@ export default function AdminSystemConfig({ settings = {}, systemStatus }) {
       dispatch(addToast({ type: 'success', message: `Backup created: ${res.payload.filename}` }));
     } else {
       dispatch(addToast({ type: 'error', message: res.payload || 'Backup failed.' }));
+    }
+  };
+
+  const handleTestEmail = async () => {
+    setTestingEmail(true);
+    try {
+      const res = await api.post('/admin/settings/test-email', { email: testEmailTo.trim() || undefined });
+      dispatch(addToast({ type: 'success', message: res.data.message || 'Test email sent!' }));
+    } catch (err) {
+      dispatch(addToast({ type: 'error', message: err.response?.data?.error || 'Test email failed.' }));
+    } finally {
+      setTestingEmail(false);
     }
   };
 
@@ -276,6 +308,90 @@ export default function AdminSystemConfig({ settings = {}, systemStatus }) {
               <input type="text" value={form.paystack.preset_amounts} onChange={(e) => setForm({ ...form, paystack: { ...form.paystack, preset_amounts: e.target.value } })} className="input" />
             </label>
           </div>
+        </div>
+      </div>
+
+      {/* Google Sign-In & Church Email (SMTP) */}
+      <div className="card p-5 space-y-4">
+        <h2 className="flex items-center gap-2 text-sm font-bold">
+          <Mail className="h-4 w-4 text-primary" /> Google Sign-In &amp; Church Emails (SMTP)
+        </h2>
+        <div className="grid gap-3 md:grid-cols-2 text-xs">
+          <label className="space-y-1 md:col-span-2">
+            <span className="font-semibold text-slate-500">Google OAuth Client ID (enables real Gmail account picker)</span>
+            <input
+              type="text"
+              placeholder="1234567890-xxxxx.apps.googleusercontent.com"
+              value={form.oauth.google_client_id}
+              onChange={(e) => setForm({ ...form, oauth: { ...form.oauth, google_client_id: e.target.value } })}
+              className="input"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="font-semibold text-slate-500">SMTP Host (e.g., smtp.gmail.com)</span>
+            <input
+              type="text"
+              placeholder="smtp.gmail.com"
+              value={form.smtp.host}
+              onChange={(e) => setForm({ ...form, smtp: { ...form.smtp, host: e.target.value } })}
+              className="input"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="font-semibold text-slate-500">SMTP Port</span>
+            <input
+              type="number"
+              placeholder="587"
+              value={form.smtp.port}
+              onChange={(e) => setForm({ ...form, smtp: { ...form.smtp, port: Number(e.target.value) || 587 } })}
+              className="input"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="font-semibold text-slate-500">SMTP Username (Church Email)</span>
+            <input
+              type="text"
+              placeholder="hello@therohichurch.org"
+              value={form.smtp.user}
+              onChange={(e) => setForm({ ...form, smtp: { ...form.smtp, user: e.target.value } })}
+              className="input"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="font-semibold text-slate-500">
+              SMTP Password / App Password {form.smtp.has_pass ? '(Saved — leave blank to keep)' : ''}
+            </span>
+            <input
+              type="password"
+              autoComplete="new-password"
+              placeholder={form.smtp.has_pass ? '•••••••• (saved)' : 'Enter app password'}
+              value={form.smtp.pass}
+              onChange={(e) => setForm({ ...form, smtp: { ...form.smtp, pass: e.target.value } })}
+              className="input"
+            />
+          </label>
+          <label className="space-y-1 md:col-span-2">
+            <span className="font-semibold text-slate-500">From Address (emails are automatically signed by your Church Name)</span>
+            <input
+              type="text"
+              placeholder="The Rohi Church <hello@therohichurch.org>"
+              value={form.smtp.from}
+              onChange={(e) => setForm({ ...form, smtp: { ...form.smtp, from: e.target.value } })}
+              className="input"
+            />
+          </label>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          <input
+            type="email"
+            placeholder="Send test email to..."
+            value={testEmailTo}
+            onChange={(e) => setTestEmailTo(e.target.value)}
+            className="input max-w-xs text-xs"
+          />
+          <button type="button" onClick={handleTestEmail} disabled={testingEmail} className="btn-secondary py-1.5 text-xs">
+            {testingEmail ? 'Sending...' : 'Send Test Email'}
+          </button>
         </div>
       </div>
 

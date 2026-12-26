@@ -1,67 +1,232 @@
 const nodemailer = require('nodemailer');
 const env = require('../config/env');
+const { query } = require('../config/db');
 
-function isSmtpConfigured() {
+function escapeHtml(val = '') {
+  return String(val)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function primaryClientUrl() {
+  return String(env.clientUrl || 'https://rohiapp.pages.dev')
+    .split(',')[0]
+    .trim()
+    .replace(/\/$/, '');
+}
+
+async function getChurchAndEmailConfig() {
+  let church = {
+    name: 'The Rohi Church',
+    tagline: 'Loving God, making disciples',
+    address: '',
+    service_times: '',
+    phone: '',
+    email: 'hello@therohichurch.org'
+  };
+  let appName = 'RohiApp';
+  let smtpDb = {};
+
+  try {
+    const { rows } = await query(
+      `SELECT key, value FROM system_settings WHERE key IN ('church_info', 'branding', 'smtp')`
+    );
+    for (const row of rows) {
+      if (row.key === 'church_info' && row.value) church = { ...church, ...row.value };
+      if (row.key === 'branding' && row.value?.app_name) appName = row.value.app_name;
+      if (row.key === 'smtp' && row.value) smtpDb = row.value;
+    }
+  } catch {
+    // Fall back safely to defaults and env vars when DB is unreachable in unit tests
+  }
+
+  const host = (env.smtpHost || smtpDb.host || '').trim();
+  const port = Number(env.smtpPort || smtpDb.port || 587) || 587;
+  const user = (env.smtpUser || smtpDb.user || '').trim();
+  const pass = (env.smtpPass || smtpDb.pass || '').trim();
+  const fromAddress = (
+    smtpDb.from ||
+    (env.emailFrom && env.emailFrom !== 'noreply@faithflow.app' ? env.emailFrom : '') ||
+    user ||
+    church.email ||
+    'noreply@rohiapp.pages.dev'
+  ).trim();
+  const from = fromAddress.includes('<') ? fromAddress : `${church.name} <${fromAddress}>`;
+
+  return {
+    church,
+    appName,
+    smtp: { host, port, user, pass, from }
+  };
+}
+
+function isSmtpConfiguredSync() {
   return Boolean(env.smtpHost && env.smtpUser && env.smtpPass);
 }
 
-function getTransporter() {
-  if (!isSmtpConfigured()) return null;
+function createTransporter(smtp) {
+  if (!smtp || !smtp.host || !smtp.user || !smtp.pass) return null;
   return nodemailer.createTransport({
-    host: env.smtpHost,
-    port: env.smtpPort,
-    secure: env.smtpPort === 465,
+    host: smtp.host,
+    port: smtp.port,
+    secure: smtp.port === 465,
     auth: {
-      user: env.smtpUser,
-      pass: env.smtpPass
+      user: smtp.user,
+      pass: smtp.pass
     }
   });
 }
 
-function primaryClientUrl() {
-  return String(env.clientUrl || 'https://rohiapp.pages.dev').split(',')[0].trim().replace(/\/$/, '');
+function buildChurchEmailLayout({ church, appName, heading, bodyHtml, ctaLabel, ctaUrl, footerNote }) {
+  const safeChurch = escapeHtml(church.name || 'The Rohi Church');
+  const safeTagline = escapeHtml(church.tagline || '');
+  const safeApp = escapeHtml(appName || 'RohiApp');
+  const details = [
+    church.address ? escapeHtml(church.address) : '',
+    church.service_times ? escapeHtml(church.service_times) : '',
+    church.phone ? escapeHtml(church.phone) : '',
+    church.email ? escapeHtml(church.email) : ''
+  ]
+    .filter(Boolean)
+    .join(' &middot; ');
+
+  return `<!doctype html>
+<html lang="en">
+<body style="margin:0;padding:24px;background:#F7FAF7;font-family:Inter,Segoe UI,Arial,sans-serif;color:#111A14;">
+  <div style="max-width:560px;margin:0 auto;background:#FFFFFF;border:1px solid #D7E6DC;border-radius:16px;overflow:hidden;">
+    <div style="background:#009833;padding:20px 28px;color:#FFFFFF;">
+      <p style="margin:0;font-size:20px;font-weight:800;letter-spacing:-0.01em;">${safeApp}</p>
+      <p style="margin:4px 0 0;font-size:13px;opacity:0.92;">${safeChurch}${safeTagline ? ` — ${safeTagline}` : ''}</p>
+    </div>
+    <div style="padding:28px;">
+      <h1 style="margin:0 0 12px;font-size:20px;font-weight:800;color:#111A14;">${heading}</h1>
+      <div style="font-size:14px;line-height:1.6;color:#334155;">${bodyHtml}</div>
+      ${
+        ctaUrl && ctaLabel
+          ? `<p style="margin:24px 0;">
+               <a href="${escapeHtml(ctaUrl)}" style="display:inline-block;background:#009833;color:#FFFFFF;text-decoration:none;font-weight:700;font-size:14px;padding:12px 24px;border-radius:10px;">
+                 ${escapeHtml(ctaLabel)}
+               </a>
+             </p>
+             <p style="margin:0 0 16px;font-size:12px;color:#64748B;">Or copy this link into your browser:<br/><a href="${escapeHtml(ctaUrl)}" style="color:#006B24;word-break:break-all;">${escapeHtml(ctaUrl)}</a></p>`
+          : ''
+      }
+      <div style="margin-top:24px;padding-top:18px;border-top:1px solid #E2ECE5;font-size:14px;color:#111A14;">
+        <p style="margin:0;">Grace &amp; Peace,</p>
+        <p style="margin:4px 0 0;font-weight:800;color:#006B24;">${safeChurch}</p>
+      </div>
+      ${footerNote ? `<p style="margin:14px 0 0;font-size:11px;color:#64748B;">${escapeHtml(footerNote)}</p>` : ''}
+    </div>
+    ${details ? `<div style="background:#F1F7F3;padding:14px 28px;font-size:11px;color:#475569;text-align:center;">${details}</div>` : ''}
+  </div>
+</body>
+</html>`;
 }
 
-async function sendVerificationEmail(email, token) {
+async function sendVerificationEmail(email, token, { username = '' } = {}) {
   const verifyUrl = `${primaryClientUrl()}/verify-email?token=${encodeURIComponent(token)}`;
-  const transporter = getTransporter();
+  const { church, appName, smtp } = await getChurchAndEmailConfig();
+  const greeting = username ? `Hello ${escapeHtml(username)},` : 'Hello friend,';
+  const subject = `Welcome to ${appName} — Verify your email (${church.name})`;
+  const html = buildChurchEmailLayout({
+    church,
+    appName,
+    heading: `Welcome to ${escapeHtml(church.name)}!`,
+    bodyHtml: `<p style="margin:0 0 12px;">${greeting}</p><p style="margin:0 0 12px;">Thank you for creating your <strong>${escapeHtml(appName)}</strong> account. Please confirm your email address so we can keep your account secure and connect you with daily devotionals, prayer groups, and church updates.</p>`,
+    ctaLabel: 'Verify My Email',
+    ctaUrl: verifyUrl,
+    footerNote: `If you did not create an account on ${appName}, you can safely ignore this email.`
+  });
+  const text = `Welcome to ${church.name} (${appName})!\n\nPlease verify your email address:\n${verifyUrl}\n\nGrace & Peace,\n${church.name}`;
+
+  const transporter = createTransporter(smtp);
   if (transporter) {
     try {
       await transporter.sendMail({
-        from: env.emailFrom,
+        from: smtp.from,
         to: email,
-        subject: 'Verify your RohiApp account',
-        html: `<p>Welcome to <strong>RohiApp</strong>!</p><p><a href="${verifyUrl}">Click here to verify your email address</a>.</p>`
+        subject,
+        text,
+        html
       });
-      return { sent: true };
+      return { sent: true, html, text, subject, churchName: church.name };
     } catch (err) {
       console.error('[EmailService] Verification email failed:', err.message);
     }
   }
-  return { sent: false, previewUrl: env.nodeEnv !== 'production' ? verifyUrl : undefined };
+  return {
+    sent: false,
+    html: env.nodeEnv !== 'production' ? html : undefined,
+    text: env.nodeEnv !== 'production' ? text : undefined,
+    subject,
+    churchName: church.name,
+    previewUrl: env.nodeEnv !== 'production' ? verifyUrl : undefined
+  };
 }
 
 async function sendPasswordResetEmail(email, token) {
   const resetUrl = `${primaryClientUrl()}/forgot-password?token=${encodeURIComponent(token)}`;
-  const transporter = getTransporter();
+  const { church, appName, smtp } = await getChurchAndEmailConfig();
+  const subject = `Reset your ${appName} password (${church.name})`;
+  const html = buildChurchEmailLayout({
+    church,
+    appName,
+    heading: 'Password Reset Request',
+    bodyHtml: `<p style="margin:0 0 12px;">We received a request to reset the password for your <strong>${escapeHtml(appName)}</strong> account. Click the button below to choose a new password (this link is valid for 1 hour).</p>`,
+    ctaLabel: 'Reset Password',
+    ctaUrl: resetUrl,
+    footerNote: 'If you did not request a password reset, you can safely ignore this email.'
+  });
+  const text = `Reset your ${appName} password (valid for 1 hour):\n${resetUrl}\n\nGrace & Peace,\n${church.name}`;
+
+  const transporter = createTransporter(smtp);
   if (transporter) {
     try {
       await transporter.sendMail({
-        from: env.emailFrom,
+        from: smtp.from,
         to: email,
-        subject: 'Reset your RohiApp password',
-        html: `<p>You requested a password reset for your <strong>RohiApp</strong> account.</p><p><a href="${resetUrl}">Click here to choose a new password</a> (valid for 1 hour).</p><p>If you did not request this, you can safely ignore this email.</p>`
+        subject,
+        text,
+        html
       });
-      return { sent: true };
+      return { sent: true, subject, churchName: church.name };
     } catch (err) {
       console.error('[EmailService] Password reset email failed:', err.message);
     }
   }
-  return { sent: false, directReset: true };
+  return { sent: false, directReset: true, subject, churchName: church.name };
+}
+
+async function sendTestEmail(toEmail) {
+  const { church, appName, smtp } = await getChurchAndEmailConfig();
+  const transporter = createTransporter(smtp);
+  if (!transporter) {
+    return { sent: false, error: 'SMTP is not configured yet. Enter SMTP host, username, and password first.' };
+  }
+  const html = buildChurchEmailLayout({
+    church,
+    appName,
+    heading: 'Email Delivery Test Successful',
+    bodyHtml: `<p style="margin:0;">Your church email settings are configured correctly. New members who sign up on <strong>${escapeHtml(appName)}</strong> will receive verification emails signed by <strong>${escapeHtml(church.name)}</strong>.</p>`,
+    footerNote: 'Sent from RohiApp Admin → System Config.'
+  });
+  await transporter.sendMail({
+    from: smtp.from,
+    to: toEmail,
+    subject: `${church.name} — ${appName} Email Test`,
+    text: `Email delivery test successful from ${church.name} (${appName}).`,
+    html
+  });
+  return { sent: true, churchName: church.name };
 }
 
 module.exports = {
-  isSmtpConfigured,
+  isSmtpConfigured: isSmtpConfiguredSync,
+  getChurchAndEmailConfig,
   sendVerificationEmail,
-  sendPasswordResetEmail
+  sendPasswordResetEmail,
+  sendTestEmail
 };

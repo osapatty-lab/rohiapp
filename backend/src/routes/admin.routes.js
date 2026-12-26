@@ -16,7 +16,7 @@ const { handleValidation } = require('../middleware/validate');
 const { uploadMedia } = require('../middleware/upload');
 const { uploadLimiter } = require('../middleware/rateLimiter');
 const { logAdminAction } = require('../services/auditService');
-const { sendPasswordResetEmail } = require('../services/emailService');
+const { sendPasswordResetEmail, sendTestEmail } = require('../services/emailService');
 const { uploadFileToStorage, isSupabaseStorageConfigured } = require('../services/storageService');
 const { clearMediaFeedCache, getAutoFetchedMedia } = require('../services/mediaFeedService');
 const env = require('../config/env');
@@ -1193,6 +1193,16 @@ function sanitizeSettings(rows) {
         has_public_key: hasPublic,
         has_secret_key: hasSecret
       };
+    } else if (row.key === 'smtp') {
+      const val = row.value || {};
+      settings[row.key] = {
+        host: val.host || '',
+        port: Number(val.port) || 587,
+        user: val.user || '',
+        from: val.from || '',
+        has_pass: Boolean(val.pass && String(val.pass).trim()),
+        pass: ''
+      };
     } else {
       settings[row.key] = row.value;
     }
@@ -1220,13 +1230,32 @@ router.put('/settings/update', requireAdminRole(), async (req, res, next) => {
       'security',
       'currency',
       'church_info',
-      'paystack'
+      'paystack',
+      'oauth',
+      'smtp'
     ];
     const updatedKeys = [];
 
     for (const key of allowedKeys) {
       if (payload[key] && typeof payload[key] === 'object') {
         let valueToStore = { ...payload[key] };
+        if (key === 'smtp') {
+          delete valueToStore.has_pass;
+          const existingRes = await query(`SELECT value FROM system_settings WHERE key = 'smtp'`);
+          const existingSmtp = existingRes.rows[0]?.value || {};
+          valueToStore.host = String(valueToStore.host || '').trim();
+          valueToStore.port = Number(valueToStore.port) || 587;
+          valueToStore.user = String(valueToStore.user || '').trim();
+          valueToStore.from = String(valueToStore.from || '').trim();
+          if (!valueToStore.pass || !String(valueToStore.pass).trim()) {
+            valueToStore.pass = existingSmtp.pass || '';
+          } else {
+            valueToStore.pass = String(valueToStore.pass).trim();
+          }
+        }
+        if (key === 'oauth') {
+          valueToStore.google_client_id = String(valueToStore.google_client_id || '').trim();
+        }
         if (key === 'paystack') {
           delete valueToStore.has_public_key;
           delete valueToStore.has_secret_key;
@@ -1269,6 +1298,22 @@ router.put('/settings/update', requireAdminRole(), async (req, res, next) => {
     await logAdminAction(req, 'update_settings', 'system_settings', updatedKeys.join(','), { keys: updatedKeys });
     const { rows } = await query('SELECT key, value, updated_at FROM system_settings ORDER BY key ASC');
     return res.json({ settings: sanitizeSettings(rows) });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/settings/test-email', requireAdminRole(), async (req, res, next) => {
+  try {
+    const toEmail = String(req.body?.email || req.user.email || '').trim().toLowerCase();
+    if (!toEmail || !toEmail.includes('@')) {
+      return res.status(400).json({ error: 'A valid recipient email is required.' });
+    }
+    const result = await sendTestEmail(toEmail);
+    if (!result.sent) {
+      return res.status(400).json({ error: result.error || 'Could not send test email.' });
+    }
+    return res.json({ sent: true, message: `Test email sent to ${toEmail} signed by ${result.churchName}.` });
   } catch (err) {
     return next(err);
   }

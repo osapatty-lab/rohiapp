@@ -4,9 +4,11 @@ const bcrypt = require('bcryptjs');
 const { body } = require('express-validator');
 const { query } = require('../config/db');
 const { signToken, authenticate } = require('../middleware/auth');
-const { authLimiter } = require('../middleware/rateLimiter');
+const { authLimiter, registerLimiter, resendLimiter } = require('../middleware/rateLimiter');
 const { handleValidation } = require('../middleware/validate');
 const { sendVerificationEmail, sendPasswordResetEmail } = require('../services/emailService');
+const { isDisposableEmail, validateHoneypotAndTiming, isStrongPassword } = require('../utils/antiSpam');
+const env = require('../config/env');
 
 const router = express.Router();
 
@@ -29,10 +31,53 @@ function sanitizeUser(user) {
   };
 }
 
+async function getActiveGoogleClientId() {
+  let clientId = String(env.googleClientId || '').trim();
+  if (clientId.includes('your_')) clientId = '';
+  if (!clientId) {
+    try {
+      const { rows } = await query(`SELECT value FROM system_settings WHERE key = 'oauth'`);
+      clientId = String(rows[0]?.value?.google_client_id || '').trim();
+    } catch {
+      clientId = '';
+    }
+  }
+  return clientId;
+}
+
+async function verifyGoogleIdToken(idToken, expectedClientId) {
+  const gRes = await fetch(
+    `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`,
+    { signal: AbortSignal.timeout(10000) }
+  );
+  if (!gRes.ok) {
+    const err = new Error('Invalid or expired Google sign-in token.');
+    err.status = 401;
+    throw err;
+  }
+  const gData = await gRes.json();
+  if (expectedClientId && gData.aud && gData.aud !== expectedClientId) {
+    const err = new Error('Google sign-in token does not match this app.');
+    err.status = 401;
+    throw err;
+  }
+  if (gData.email_verified === 'false' || gData.email_verified === false) {
+    const err = new Error('Your Google account email must be verified before signing in.');
+    err.status = 401;
+    throw err;
+  }
+  return {
+    email: String(gData.email || '').trim().toLowerCase(),
+    providerId: String(gData.sub || ''),
+    username: String(gData.name || String(gData.email || '').split('@')[0]),
+    profilePicture: gData.picture || null
+  };
+}
+
 // POST /api/auth/register
 router.post(
   '/register',
-  authLimiter,
+  registerLimiter,
   [
     body('email').isEmail().normalizeEmail().withMessage('Valid email is required'),
     body('password').isLength({ min: 8 }).withMessage('Password must be at least 8 characters'),
@@ -45,9 +90,29 @@ router.post(
   handleValidation,
   async (req, res, next) => {
     try {
+      const spamCheck = validateHoneypotAndTiming({
+        website: req.body.website,
+        formLoadedAt: req.body.formLoadedAt
+      });
+      if (!spamCheck.ok) {
+        return res.status(400).json({ error: spamCheck.error });
+      }
+
       const email = String(req.body.email || '').trim().toLowerCase();
+      if (isDisposableEmail(email)) {
+        return res.status(400).json({
+          error: 'Please use a permanent email address (disposable email services are not allowed).'
+        });
+      }
+
       const username = String(req.body.username || '').trim();
       const { password } = req.body;
+      if (!isStrongPassword(password)) {
+        return res.status(400).json({
+          error: 'Password must be at least 8 characters and include both a letter and a number.'
+        });
+      }
+
       const existing = await query(
         'SELECT id FROM users WHERE LOWER(email) = LOWER($1) OR LOWER(username) = LOWER($2)',
         [email, username]
@@ -77,22 +142,50 @@ router.post(
         ));
       }
       const user = rows[0];
-      const mailInfo = await sendVerificationEmail(email, verificationToken).catch(() => ({
-        previewUrl: null
-      }));
+      const mailInfo = await sendVerificationEmail(email, verificationToken, { username }).catch(
+        () => ({ sent: false, previewUrl: undefined })
+      );
       const token = signToken(user);
 
       return res.status(201).json({
-        message: 'Account created. Please verify your email address.',
+        message: mailInfo.sent
+          ? `Account created! We sent a verification email to ${email}.`
+          : 'Account created. Please verify your email address.',
+        emailSent: Boolean(mailInfo.sent),
         token,
         user: sanitizeUser(user),
-        verificationPreviewUrl: mailInfo.previewUrl
+        verificationPreviewUrl: env.nodeEnv !== 'production' ? mailInfo.previewUrl : undefined
       });
     } catch (err) {
       return next(err);
     }
   }
 );
+
+// POST /api/auth/resend-verification
+router.post('/resend-verification', resendLimiter, authenticate, async (req, res, next) => {
+  try {
+    if (req.user.is_verified) {
+      return res.json({ message: 'Your email is already verified.', emailSent: false });
+    }
+    const verificationToken = crypto.randomBytes(32).toString('hex');
+    await query('UPDATE users SET verification_token = $1 WHERE id = $2', [
+      verificationToken,
+      req.user.id
+    ]);
+    const mailInfo = await sendVerificationEmail(req.user.email, verificationToken, {
+      username: req.user.username
+    }).catch(() => ({ sent: false }));
+    return res.json({
+      message: mailInfo.sent
+        ? `Verification email resent to ${req.user.email}.`
+        : 'Email sending is not configured yet. Please contact the church admin.',
+      emailSent: Boolean(mailInfo.sent)
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
 
 // POST /api/auth/login
 router.post(
@@ -152,43 +245,42 @@ router.post(
       let username = req.body.username || '';
       let profilePicture = req.body.profilePicture || null;
 
-      // Verify Google ID token when supplied
-      if (provider === 'google' && idToken) {
-        const gRes = await fetch(
-          `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`,
-          { signal: AbortSignal.timeout(10000) }
-        );
-        if (!gRes.ok) {
-          return res.status(401).json({ error: 'Invalid Google sign-in token' });
+      // In production, always require a verified OAuth token from Google/Facebook
+      if (provider === 'google') {
+        if (idToken) {
+          const activeClientId = await getActiveGoogleClientId();
+          const verified = await verifyGoogleIdToken(idToken, activeClientId);
+          email = verified.email;
+          providerId = verified.providerId;
+          username = username || verified.username;
+          profilePicture = verified.profilePicture || profilePicture;
+        } else if (env.nodeEnv === 'production') {
+          return res.status(400).json({
+            error: 'Verified Google sign-in token is required. Please use the Google sign-in button.'
+          });
         }
-        const gData = await gRes.json();
-        const env = require('../config/env');
-        if (env.googleClientId && gData.aud && gData.aud !== env.googleClientId) {
-          return res.status(401).json({ error: 'Google token audience mismatch' });
-        }
-        if (gData.email_verified === 'false' || gData.email_verified === false) {
-          return res.status(401).json({ error: 'Google email is not verified' });
-        }
-        email = String(gData.email || '').trim().toLowerCase();
-        providerId = String(gData.sub || '');
-        username = username || String(gData.name || email.split('@')[0]);
-        profilePicture = gData.picture || profilePicture;
       }
 
       // Verify Facebook access token when supplied
-      if (provider === 'facebook' && accessToken) {
-        const fRes = await fetch(
-          `https://graph.facebook.com/me?fields=id,name,email,picture.type(large)&access_token=${encodeURIComponent(accessToken)}`,
-          { signal: AbortSignal.timeout(10000) }
-        );
-        if (!fRes.ok) {
-          return res.status(401).json({ error: 'Invalid Facebook sign-in token' });
+      if (provider === 'facebook') {
+        if (accessToken) {
+          const fRes = await fetch(
+            `https://graph.facebook.com/me?fields=id,name,email,picture.type(large)&access_token=${encodeURIComponent(accessToken)}`,
+            { signal: AbortSignal.timeout(10000) }
+          );
+          if (!fRes.ok) {
+            return res.status(401).json({ error: 'Invalid Facebook sign-in token' });
+          }
+          const fData = await fRes.json();
+          email = String(fData.email || email).trim().toLowerCase();
+          providerId = String(fData.id || '');
+          username = username || String(fData.name || email.split('@')[0]);
+          profilePicture = fData.picture?.data?.url || profilePicture;
+        } else if (env.nodeEnv === 'production') {
+          return res.status(400).json({
+            error: 'Verified Facebook sign-in token is required.'
+          });
         }
-        const fData = await fRes.json();
-        email = String(fData.email || email).trim().toLowerCase();
-        providerId = String(fData.id || '');
-        username = username || String(fData.name || email.split('@')[0]);
-        profilePicture = fData.picture?.data?.url || profilePicture;
       }
 
       if (!email) {

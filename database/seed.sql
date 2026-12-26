@@ -385,10 +385,10 @@ VALUES
   (
     'Finding Peace in a Noisy World',
     'A 4-minute morning reflection on Philippians 4:6-7 with guided breathing and prayer.',
-    'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Vibing%20Over%20Venus.mp3',
+    '/media/meditation-warm-nature.mp3',
     'https://picsum.photos/seed/ep1/400/400',
     ARRAY['peace', 'prayer', 'anxiety'],
-    252,
+    120,
     NOW() - INTERVAL '1 day',
     TRUE,
     (SELECT id FROM users WHERE email = 'admin@faithflow.app')

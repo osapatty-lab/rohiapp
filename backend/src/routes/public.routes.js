@@ -106,6 +106,24 @@ router.get('/branding', async (_req, res, next) => {
   }
 });
 
+// GET /api/public/auth-config
+router.get('/auth-config', async (_req, res, next) => {
+  try {
+    const env = require('../config/env');
+    let googleClientId = String(env.googleClientId || '').trim();
+    if (googleClientId.includes('your_')) googleClientId = '';
+    if (!googleClientId) {
+      const { rows } = await query(`SELECT value FROM system_settings WHERE key = 'oauth'`);
+      const dbId = String(rows[0]?.value?.google_client_id || '').trim();
+      if (dbId) googleClientId = dbId;
+    }
+    res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+    return res.json({ googleClientId });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 // GET /api/public/church-info
 router.get('/church-info', async (_req, res, next) => {
   try {
