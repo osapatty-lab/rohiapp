@@ -163,7 +163,7 @@ export default function CommentThread({ comments = [], devotionId, prompt }) {
       <h3 className="text-base font-bold text-ink dark:text-white">Community Discussion</h3>
       {prompt && (
         <p className="mt-1 rounded-xl bg-primary/5 px-3.5 py-2.5 text-sm font-medium text-primary dark:bg-primary/15">
-          Prompt: {prompt}
+          {prompt}
         </p>
       )}
 

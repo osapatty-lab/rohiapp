@@ -22,6 +22,7 @@ const bibleRoutes = require('./routes/bible.routes');
 const notesRoutes = require('./routes/notes.routes');
 const eventsRoutes = require('./routes/events.routes');
 const givingRoutes = require('./routes/giving.routes');
+const testimoniesRoutes = require('./routes/testimonies.routes');
 const { getMaintenanceState } = require('./config/maintenance');
 
 const app = express();
@@ -102,6 +103,7 @@ app.use('/api/bible', bibleRoutes);
 app.use('/api/notes', notesRoutes);
 app.use('/api/events', eventsRoutes);
 app.use('/api/giving', givingRoutes);
+app.use('/api/testimonies', testimoniesRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

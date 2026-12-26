@@ -48,7 +48,7 @@ export default function AdminAnnouncementsManager({ announcements = [], canEdit 
     try {
       const fd = new FormData();
       fd.append('file', file);
-      const res = await api.post('/admin/upload', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+      const res = await api.post('/admin/upload', fd);
       setForm((prev) => ({ ...prev, image_url: res.data.url }));
       dispatch(addToast({ type: 'success', message: 'Image uploaded.' }));
     } catch (err) {

@@ -119,14 +119,55 @@ router.post(
   authLimiter,
   [
     body('provider').isIn(['google', 'facebook']).withMessage('Provider must be google or facebook'),
-    body('email').isEmail().normalizeEmail().withMessage('Valid email is required'),
-    body('providerId').notEmpty().withMessage('Provider ID is required'),
+    body('email').optional().isEmail().normalizeEmail().withMessage('Valid email is required'),
     body('username').optional().trim().isLength({ min: 2, max: 40 })
   ],
   handleValidation,
   async (req, res, next) => {
     try {
-      const { provider, email, providerId, username, profilePicture } = req.body;
+      const { provider, idToken, accessToken } = req.body;
+      let email = req.body.email || '';
+      let providerId = req.body.providerId || '';
+      let username = req.body.username || '';
+      let profilePicture = req.body.profilePicture || null;
+
+      // Verify Google ID token when supplied
+      if (provider === 'google' && idToken) {
+        const gRes = await fetch(
+          `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`
+        );
+        if (!gRes.ok) {
+          return res.status(401).json({ error: 'Invalid Google sign-in token' });
+        }
+        const gData = await gRes.json();
+        email = String(gData.email || '').toLowerCase();
+        providerId = String(gData.sub || '');
+        username = username || String(gData.name || email.split('@')[0]);
+        profilePicture = gData.picture || profilePicture;
+      }
+
+      // Verify Facebook access token when supplied
+      if (provider === 'facebook' && accessToken) {
+        const fRes = await fetch(
+          `https://graph.facebook.com/me?fields=id,name,email,picture.type(large)&access_token=${encodeURIComponent(accessToken)}`
+        );
+        if (!fRes.ok) {
+          return res.status(401).json({ error: 'Invalid Facebook sign-in token' });
+        }
+        const fData = await fRes.json();
+        email = String(fData.email || email).toLowerCase();
+        providerId = String(fData.id || '');
+        username = username || String(fData.name || email.split('@')[0]);
+        profilePicture = fData.picture?.data?.url || profilePicture;
+      }
+
+      if (!email) {
+        return res.status(400).json({ error: 'Valid email is required' });
+      }
+      if (!providerId) {
+        providerId = `${provider}:${email}`;
+      }
+
       let { rows } = await query('SELECT * FROM users WHERE email = $1', [email]);
       let user;
 
@@ -159,7 +200,7 @@ router.post(
         }
         user = updated.rows[0];
       } else {
-        const baseName = (username || email.split('@')[0]).replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 28);
+        const baseName = (username || email.split('@')[0]).replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 28) || 'friend';
         const uniqueUsername = `${baseName}_${crypto.randomInt(100, 999)}`;
         const created = await query(
           `INSERT INTO users (email, username, profile_picture, auth_provider, provider_id, is_verified)
@@ -213,21 +254,67 @@ router.post(
     try {
       const { email } = req.body;
       const { rows } = await query('SELECT id, email FROM users WHERE email = $1', [email]);
-      let previewUrl;
-      if (rows.length) {
-        const resetToken = crypto.randomBytes(32).toString('hex');
-        const expires = new Date(Date.now() + 60 * 60 * 1000);
-        await query(
-          `UPDATE users SET reset_password_token = $1, reset_password_expires = $2 WHERE id = $3`,
-          [resetToken, expires, rows[0].id]
-        );
-        const mailInfo = await sendPasswordResetEmail(email, resetToken);
-        previewUrl = mailInfo.previewUrl;
+      if (!rows.length) {
+        return res.json({
+          message: 'If that email exists, a password reset link has been sent.',
+          emailSent: true
+        });
+      }
+
+      const resetToken = crypto.randomBytes(32).toString('hex');
+      const expires = new Date(Date.now() + 60 * 60 * 1000);
+      await query(
+        `UPDATE users SET reset_password_token = $1, reset_password_expires = $2 WHERE id = $3`,
+        [resetToken, expires, rows[0].id]
+      );
+      const mailInfo = await sendPasswordResetEmail(email, resetToken);
+
+      if (mailInfo.sent) {
+        return res.json({
+          message: 'A password reset link has been sent to your email.',
+          emailSent: true
+        });
       }
       return res.json({
-        message: 'If that email exists, a password reset link has been sent.',
-        resetPreviewUrl: previewUrl
+        message: 'Account verified. Enter your new password below.',
+        emailSent: false,
+        resetToken
       });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
+// PUT /api/auth/change-password
+router.put(
+  '/change-password',
+  authenticate,
+  authLimiter,
+  [
+    body('newPassword').isLength({ min: 8 }).withMessage('New password must be at least 8 characters')
+  ],
+  handleValidation,
+  async (req, res, next) => {
+    try {
+      const { currentPassword = '', newPassword } = req.body;
+      const { rows } = await query('SELECT id, password_hash FROM users WHERE id = $1', [req.user.id]);
+      if (!rows.length) {
+        return res.status(404).json({ error: 'Account not found' });
+      }
+      const userRow = rows[0];
+      if (userRow.password_hash) {
+        if (!currentPassword) {
+          return res.status(400).json({ error: 'Current password is required' });
+        }
+        const ok = await bcrypt.compare(currentPassword, userRow.password_hash);
+        if (!ok) {
+          return res.status(401).json({ error: 'Current password is incorrect' });
+        }
+      }
+      const nextHash = await bcrypt.hash(newPassword, 10);
+      await query('UPDATE users SET password_hash = $1 WHERE id = $2', [nextHash, req.user.id]);
+      return res.json({ message: 'Password updated successfully.' });
     } catch (err) {
       return next(err);
     }

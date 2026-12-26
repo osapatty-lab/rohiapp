@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { logout } from '../../store/slices/authSlice';
 import { toggleDarkMode, toggleHighContrast } from '../../store/slices/uiSlice';
+import { resolveMediaUrl } from '../../services/api';
 import { ADMIN_ROLES } from '../common/ProtectedRoute';
 
 const navLinks = [
@@ -130,7 +131,7 @@ export default function Navbar() {
               >
                 {user.profile_picture ? (
                   <img
-                    src={user.profile_picture}
+                    src={resolveMediaUrl(user.profile_picture)}
                     alt={user.username}
                     className="h-5 w-5 rounded-full object-cover sm:h-6 sm:w-6"
                   />

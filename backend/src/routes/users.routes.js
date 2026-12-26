@@ -71,7 +71,7 @@ router.post('/avatar', authenticate, uploadAvatar.single('avatar'), async (req, 
       return res.status(400).json({ error: 'Image file is required' });
     }
     const uploaded = await uploadFileToStorage(req.file, 'avatars', req);
-    const avatarUrl = uploaded.url;
+    const avatarUrl = uploaded.fullUrl || uploaded.url;
     const { rows } = await query(
       `UPDATE users SET profile_picture = $1 WHERE id = $2
        RETURNING id, email, username, profile_picture, bio, is_verified, role,
@@ -90,7 +90,7 @@ router.put(
   '/preferences',
   authenticate,
   [
-    body('scripture_version').optional().isIn(['NIV', 'ESV', 'KJV']),
+    body('scripture_version').optional().isIn(['KJV', 'NKJV', 'ESV', 'NLT', 'AMP', 'NASB', 'MSG', 'WEB', 'ASV', 'BBE', 'NIV']),
     body('worship_styles').optional().isArray(),
     body('notification_frequency').optional().isIn(['daily', 'weekly', 'off']),
     body('content_filters').optional().isArray()

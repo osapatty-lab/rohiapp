@@ -53,9 +53,7 @@ export default function AdminMediaLibraryManager({ songs = [], canEdit = true })
     try {
       const fd = new FormData();
       fd.append('file', file);
-      const res = await api.post('/admin/upload', fd, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      });
+      const res = await api.post('/admin/upload', fd);
       setForm((prev) => ({ ...prev, [field]: res.data.fullUrl || res.data.url }));
       dispatch(addToast({ type: 'success', message: `${file.name} uploaded successfully.` }));
     } catch (err) {

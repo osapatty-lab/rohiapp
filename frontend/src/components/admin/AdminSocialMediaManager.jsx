@@ -105,7 +105,7 @@ export default function AdminSocialMediaManager({
     try {
       const fd = new FormData();
       fd.append('file', file);
-      const res = await api.post('/admin/upload', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+      const res = await api.post('/admin/upload', fd);
       setEpForm((prev) => ({ ...prev, audio_file_url: res.data.url }));
       dispatch(addToast({ type: 'success', message: `${file.name} uploaded.` }));
     } catch (err) {

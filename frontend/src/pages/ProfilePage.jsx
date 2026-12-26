@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Award, Camera, Save, LogOut } from 'lucide-react';
-import api from '../services/api';
+import { Award, Camera, Save, LogOut, Lock, Eye, EyeOff } from 'lucide-react';
+import api, { resolveMediaUrl } from '../services/api';
 import { updateProfile, updatePreferences, setUser, logout } from '../store/slices/authSlice';
 import { addToast } from '../store/slices/uiSlice';
 import CircularProgress from '../components/common/CircularProgress';
 
-const WORSHIP_STYLES = ['Contemporary', 'Acoustic', 'Lo-Fi Worship', 'Gospel', 'Hymns'];
+const WORSHIP_STYLES = ['Local', 'Contemporary', 'Gospel', 'Jazz', 'Afro Gospel', 'Sermon'];
 const CONTENT_FILTERS = ['Anxiety & Peace', 'Relationships', 'Purpose', 'Faith Foundations', 'Mental Health'];
 
 export default function ProfilePage() {
@@ -27,12 +27,29 @@ export default function ProfilePage() {
     }
   );
 
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPasswords, setShowPasswords] = useState(false);
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+
   useEffect(() => {
     api
       .get('/users/progress')
       .then((res) => setProgress(res.data))
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (user) {
+      setUsername(user.username || '');
+      setBio(user.bio || '');
+      setPrivacy(user.privacy_settings || {});
+      setNotifications(user.notification_preferences || {});
+      if (user.preferences) setPreferences(user.preferences);
+    }
+  }, [user]);
 
   const handleProfileSave = async (e) => {
     e.preventDefault();
@@ -46,6 +63,35 @@ export default function ProfilePage() {
     );
     if (updateProfile.fulfilled.match(res)) {
       dispatch(addToast({ type: 'success', message: 'Profile updated!' }));
+    } else {
+      dispatch(addToast({ type: 'error', message: res.payload || 'Could not update profile.' }));
+    }
+  };
+
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    if (newPassword.length < 8) {
+      dispatch(addToast({ type: 'error', message: 'New password must be at least 8 characters.' }));
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      dispatch(addToast({ type: 'error', message: 'New passwords do not match.' }));
+      return;
+    }
+    setChangingPassword(true);
+    try {
+      const res = await api.put('/auth/change-password', {
+        currentPassword,
+        newPassword
+      });
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      dispatch(addToast({ type: 'success', message: res.data?.message || 'Password updated!' }));
+    } catch (err) {
+      dispatch(addToast({ type: 'error', message: err.response?.data?.error || 'Could not change password.' }));
+    } finally {
+      setChangingPassword(false);
     }
   };
 
@@ -53,22 +99,26 @@ export default function ProfilePage() {
     const res = await dispatch(updatePreferences(preferences));
     if (updatePreferences.fulfilled.match(res)) {
       dispatch(addToast({ type: 'success', message: 'Personalization preferences saved!' }));
+    } else {
+      dispatch(addToast({ type: 'error', message: res.payload || 'Could not save preferences.' }));
     }
   };
 
   const handleAvatarUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setUploadingAvatar(true);
     const formData = new FormData();
     formData.append('avatar', file);
     try {
-      const res = await api.post('/users/avatar', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      });
+      const res = await api.post('/users/avatar', formData);
       dispatch(setUser(res.data.user));
       dispatch(addToast({ type: 'success', message: 'Profile picture updated!' }));
     } catch (err) {
-      dispatch(addToast({ type: 'error', message: err.response?.data?.error || 'Upload failed.' }));
+      dispatch(addToast({ type: 'error', message: err.response?.data?.error || 'Upload failed. Please try a JPG or PNG image.' }));
+    } finally {
+      setUploadingAvatar(false);
+      e.target.value = '';
     }
   };
 
@@ -87,17 +137,17 @@ export default function ProfilePage() {
           <div className="relative">
             <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-primary to-accent text-2xl font-extrabold text-white">
               {user?.profile_picture ? (
-                <img src={user.profile_picture} alt={user.username} className="h-full w-full object-cover" />
+                <img src={resolveMediaUrl(user.profile_picture)} alt={user.username} className="h-full w-full object-cover" />
               ) : (
                 (user?.username || 'F')[0].toUpperCase()
               )}
             </div>
             <label
               className="absolute bottom-0 right-0 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white text-primary shadow-md ring-2 ring-primary/20 hover:bg-primary hover:text-white"
-              title="Upload profile picture"
+              title={uploadingAvatar ? 'Uploading...' : 'Upload profile picture'}
             >
               <Camera className="h-4 w-4" aria-hidden="true" />
-              <input type="file" accept="image/*" onChange={handleAvatarUpload} className="hidden" />
+              <input type="file" accept="image/*" onChange={handleAvatarUpload} disabled={uploadingAvatar} className="hidden" />
             </label>
           </div>
           <div>
@@ -297,6 +347,60 @@ export default function ProfilePage() {
           </button>
         </section>
       </div>
+
+      {/* Change Password */}
+      <form onSubmit={handleChangePassword} className="card p-6 space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-base font-bold text-ink dark:text-white">
+            <Lock className="h-4 w-4 text-primary" aria-hidden="true" />
+            Change Password
+          </h2>
+          <button
+            type="button"
+            onClick={() => setShowPasswords((s) => !s)}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+          >
+            {showPasswords ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+            {showPasswords ? 'Hide' : 'Show'}
+          </button>
+        </div>
+        <div className="grid gap-3 md:grid-cols-3">
+          <input
+            type={showPasswords ? 'text' : 'password'}
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            placeholder="Current password"
+            autoComplete="current-password"
+            className="input"
+          />
+          <input
+            type={showPasswords ? 'text' : 'password'}
+            required
+            minLength={8}
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            placeholder="New password (min 8 chars)"
+            autoComplete="new-password"
+            className="input"
+          />
+          <input
+            type={showPasswords ? 'text' : 'password'}
+            required
+            minLength={8}
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            placeholder="Confirm new password"
+            autoComplete="new-password"
+            className="input"
+          />
+        </div>
+        <div className="flex justify-end">
+          <button type="submit" disabled={changingPassword} className="btn-primary">
+            <Lock className="h-4 w-4" aria-hidden="true" />
+            {changingPassword ? 'Updating...' : 'Update Password'}
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

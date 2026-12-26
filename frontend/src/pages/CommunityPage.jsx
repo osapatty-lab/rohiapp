@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Users, Plus, MessageSquare } from 'lucide-react';
+import { Users, Plus, MessageSquare, Sparkles } from 'lucide-react';
 import {
   fetchCommunityFeed,
   fetchGroups,
@@ -9,6 +9,7 @@ import {
 } from '../store/slices/communitySlice';
 import { addToast } from '../store/slices/uiSlice';
 import CommentThread from '../components/community/CommentThread';
+import TestimoniesSection from '../components/community/TestimoniesSection';
 import GroupChat from '../components/community/GroupChat';
 import GroupChallenges from '../components/community/GroupChallenges';
 import GroupEvents from '../components/community/GroupEvents';
@@ -56,26 +57,38 @@ export default function CommunityPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900" role="tablist">
             <button
               type="button"
               role="tab"
               aria-selected={tab === 'groups'}
               onClick={() => setTab('groups')}
-              className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
+              className={`rounded-lg px-2.5 py-1.5 text-xs font-bold whitespace-nowrap ${
                 tab === 'groups' ? 'bg-primary text-white' : 'text-slate-600 dark:text-slate-300'
               }`}
             >
               <Users className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />
-              Prayer Groups
+              Groups
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'testimonies'}
+              onClick={() => setTab('testimonies')}
+              className={`rounded-lg px-2.5 py-1.5 text-xs font-bold whitespace-nowrap ${
+                tab === 'testimonies' ? 'bg-primary text-white' : 'text-slate-600 dark:text-slate-300'
+              }`}
+            >
+              <Sparkles className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />
+              Testimonies
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={tab === 'feed'}
               onClick={() => setTab('feed')}
-              className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
+              className={`rounded-lg px-2.5 py-1.5 text-xs font-bold whitespace-nowrap ${
                 tab === 'feed' ? 'bg-primary text-white' : 'text-slate-600 dark:text-slate-300'
               }`}
             >
@@ -92,7 +105,9 @@ export default function CommunityPage() {
         </div>
       </div>
 
-      {tab === 'feed' ? (
+      {tab === 'testimonies' ? (
+        <TestimoniesSection />
+      ) : tab === 'feed' ? (
         <CommentThread comments={comments} />
       ) : (
         <div className="grid gap-6 lg:grid-cols-[320px_1fr]">

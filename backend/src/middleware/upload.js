@@ -22,11 +22,11 @@ const avatarStorage = multer.diskStorage({
 });
 
 const imageFileFilter = (_req, file, cb) => {
-  const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+  const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
   if (allowed.includes(file.mimetype)) {
     cb(null, true);
   } else {
-    const err = new Error('Only JPEG, PNG, WebP, or GIF images are allowed');
+    const err = new Error('Only JPEG, PNG, WebP, GIF, or AVIF images are allowed');
     err.status = 400;
     cb(err);
   }
@@ -35,7 +35,7 @@ const imageFileFilter = (_req, file, cb) => {
 const uploadAvatar = multer({
   storage: avatarStorage,
   fileFilter: imageFileFilter,
-  limits: { fileSize: 5 * 1024 * 1024 }
+  limits: { fileSize: 10 * 1024 * 1024 }
 });
 
 const mediaStorage = multer.diskStorage({

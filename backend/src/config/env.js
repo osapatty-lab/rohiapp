@@ -19,5 +19,9 @@ module.exports = {
   supabaseUrl: (process.env.SUPABASE_URL || '').replace(/\/$/, ''),
   supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
   supabaseStorageBucket: process.env.SUPABASE_STORAGE_BUCKET || 'rohiapp-media',
-  paystackSecretKey: process.env.PAYSTACK_SECRET_KEY || ''
+  paystackSecretKey: process.env.PAYSTACK_SECRET_KEY || '',
+  smtpHost: process.env.SMTP_HOST || '',
+  smtpPort: Number(process.env.SMTP_PORT) || 587,
+  smtpUser: process.env.SMTP_USER || '',
+  smtpPass: process.env.SMTP_PASS || ''
 };

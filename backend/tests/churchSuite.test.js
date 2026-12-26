@@ -183,4 +183,89 @@ describe('Phase 5 — Church Suite (Bible, Notes, Events, Church Info, Paystack 
     assert.ok(Array.isArray(media.data.autoPodcasts));
     assert.ok(Array.isArray(media.data.autoVideos));
   });
+
+  it('supports Testimonies (anonymous privacy + named + Amen + delete)', async () => {
+    const anonRes = await reqJson(
+      'POST',
+      '/api/testimonies',
+      { title: 'Anon Praise', content: 'God answered my silent prayer!', is_anonymous: true },
+      userToken
+    );
+    assert.equal(anonRes.status, 201);
+    assert.equal(anonRes.data.testimony.display_name, 'Anonymous');
+    assert.equal(anonRes.data.testimony.avatar_url, null);
+    const anonId = anonRes.data.testimony.id;
+
+    const listRes = await reqJson('GET', '/api/testimonies');
+    assert.equal(listRes.status, 200);
+    const listedAnon = listRes.data.testimonies.find((t) => t.id === anonId);
+    assert.ok(listedAnon);
+    assert.equal(listedAnon.display_name, 'Anonymous');
+    assert.equal(listedAnon.username, undefined);
+
+    const amenOn = await reqJson('POST', `/api/testimonies/${anonId}/amen`, null, userToken);
+    assert.equal(amenOn.status, 200);
+    assert.equal(amenOn.data.has_amened, true);
+    assert.equal(amenOn.data.amen_count, 1);
+
+    const del = await reqJson('DELETE', `/api/testimonies/${anonId}`, null, userToken);
+    assert.equal(del.status, 200);
+  });
+
+  it('supports avatar upload, profile update, change password, reset password & social sign-in', async () => {
+    // 1. Register a temporary test user via social sign-in (Google)
+    const socialEmail = `e2e_social_${Date.now()}@example.com`;
+    const gLogin = await reqJson('POST', '/api/auth/social', {
+      provider: 'google',
+      email: socialEmail,
+      username: 'TestFriend'
+    });
+    assert.equal(gLogin.status, 200);
+    const tToken = gLogin.data.token;
+
+    // 2. Upload real 1x1 PNG avatar
+    const pngBytes = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      'base64'
+    );
+    const fd = new FormData();
+    fd.append('avatar', new Blob([pngBytes], { type: 'image/png' }), 'test.png');
+    const avRes = await fetch(`${baseUrl}/api/users/avatar`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tToken}` },
+      body: fd
+    });
+    const avData = await avRes.json();
+    assert.equal(avRes.status, 200);
+    assert.ok(avData.profile_picture);
+
+    // 3. Change/set password on that account
+    const chRes = await reqJson(
+      'PUT',
+      '/api/auth/change-password',
+      { newPassword: 'NewPassword123!' },
+      tToken
+    );
+    assert.equal(chRes.status, 200);
+
+    // 4. End-to-end forgot-password -> reset-password -> login
+    const fpRes = await reqJson('POST', '/api/auth/forgot-password', { email: socialEmail });
+    assert.equal(fpRes.status, 200);
+    assert.ok(fpRes.data.resetToken);
+
+    const rpRes = await reqJson('POST', '/api/auth/reset-password', {
+      token: fpRes.data.resetToken,
+      newPassword: 'ResetPassword456!'
+    });
+    assert.equal(rpRes.status, 200);
+
+    const loginNew = await reqJson('POST', '/api/auth/login', {
+      email: socialEmail,
+      password: 'ResetPassword456!'
+    });
+    assert.equal(loginNew.status, 200);
+
+    // Clean up temporary user
+    await reqJson('DELETE', `/api/admin/users/delete/${gLogin.data.user.id}`, null, adminToken);
+  });
 });
