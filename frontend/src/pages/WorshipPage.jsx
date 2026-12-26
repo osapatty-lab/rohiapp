@@ -359,7 +359,7 @@ export default function WorshipPage() {
             <SongCard
               key={song.id}
               song={song}
-              isPlaying={currentSong?.id === song.id}
+              isPlaying={(currentTrack?.id === `song-${song.id}` && isPlaying) || activeVideoSong?.id === song.id}
               isOffline={offlineIds.includes(song.id)}
               playlists={playlists}
               onPlayToggle={handlePlayToggle}
