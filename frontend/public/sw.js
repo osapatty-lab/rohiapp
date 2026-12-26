@@ -1,5 +1,5 @@
-const STATIC_CACHE = 'rohiapp-static-v3';
-const API_CACHE = 'rohiapp-api-v3';
+const STATIC_CACHE = 'rohiapp-static-v4';
+const API_CACHE = 'rohiapp-api-v4';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

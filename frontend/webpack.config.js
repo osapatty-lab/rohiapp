@@ -11,7 +11,8 @@ module.exports = (_env, argv) => {
     entry: './src/index.jsx',
     output: {
       path: path.resolve(__dirname, 'dist'),
-      filename: isProd ? 'assets/[name].[contenthash].js' : 'assets/[name].js',
+      filename: isProd ? 'assets/v2-[name].[contenthash].js' : 'assets/[name].js',
+      chunkFilename: isProd ? 'assets/v2-[id].[contenthash].js' : 'assets/[id].js',
       publicPath: '/',
       clean: true
     },
@@ -64,7 +65,7 @@ module.exports = (_env, argv) => {
         'process.env.FACEBOOK_APP_ID': JSON.stringify(process.env.FACEBOOK_APP_ID || '')
       }),
       ...(isProd
-        ? [new MiniCssExtractPlugin({ filename: 'assets/[name].[contenthash].css' })]
+        ? [new MiniCssExtractPlugin({ filename: 'assets/v2-[name].[contenthash].css' })]
         : [])
     ],
     devServer: {
