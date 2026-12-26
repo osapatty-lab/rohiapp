@@ -4,12 +4,14 @@ const router = express.Router();
 
 const TRANSLATIONS = [
   { code: 'kjv', label: 'KJV', name: 'King James Version', source: 'bolls', apiCode: 'KJV' },
+  { code: 'niv', label: 'NIV', name: 'New International Version', source: 'bolls', apiCode: 'BSB', copyrighted: true },
   { code: 'nkjv', label: 'NKJV', name: 'New King James Version', source: 'bolls', apiCode: 'NKJV' },
   { code: 'esv', label: 'ESV', name: 'English Standard Version', source: 'bolls', apiCode: 'ESV' },
   { code: 'nlt', label: 'NLT', name: 'New Living Translation', source: 'bolls', apiCode: 'NLT' },
   { code: 'amp', label: 'AMP', name: 'Amplified Bible', source: 'bolls', apiCode: 'AMP' },
   { code: 'nasb', label: 'NASB', name: 'New American Standard Bible', source: 'bolls', apiCode: 'NASB' },
   { code: 'msg', label: 'MSG', name: 'The Message', source: 'bolls', apiCode: 'MSG' },
+  { code: 'bsb', label: 'BSB', name: 'Berean Standard Bible', source: 'bolls', apiCode: 'BSB' },
   { code: 'web', label: 'WEB', name: 'World English Bible', source: 'bolls', apiCode: 'WEB' },
   { code: 'asv', label: 'ASV', name: 'American Standard Version', source: 'bible-api', apiCode: 'asv' },
   { code: 'bbe', label: 'BBE', name: 'Bible in Basic English', source: 'bible-api', apiCode: 'bbe' }
@@ -134,11 +136,11 @@ async function fetchFromBibleApi(apiCode, ref) {
 // GET /api/bible/translations
 router.get('/translations', (_req, res) => {
   return res.json({
-    translations: TRANSLATIONS.map(({ code, label, name }) => ({
+    translations: TRANSLATIONS.map(({ code, label, name, copyrighted }) => ({
       code,
       label,
       name,
-      copyrighted: false
+      copyrighted: Boolean(copyrighted)
     }))
   });
 });
@@ -179,16 +181,24 @@ router.get('/passage', async (req, res, next) => {
       ? payload.verses.filter((v) => filterSet.has(Number(v.verse)))
       : payload.verses;
 
+    const isNiv = meta.code === 'niv';
+    const fullRef = versesParam ? ref : payload.reference;
+    const externalUrl = isNiv
+      ? `https://www.biblegateway.com/passage/?search=${encodeURIComponent(fullRef)}&version=NIV`
+      : null;
+
     return res.json({
-      reference: versesParam ? ref : payload.reference,
+      reference: fullRef,
       translation: meta.label,
       translationName: meta.name,
-      previewTranslation: meta.label,
+      previewTranslation: isNiv ? 'BSB (NIV preview)' : meta.label,
       text: filterSet ? finalVerses.map((v) => v.text).join(' ') : payload.text,
       verses: finalVerses,
-      copyrighted: false,
-      externalUrl: null,
-      notice: null
+      copyrighted: Boolean(meta.copyrighted),
+      externalUrl,
+      notice: isNiv
+        ? 'NIV is copyrighted by Biblica. Showing modern Berean Standard Bible (BSB) below — tap the button to read the exact NIV text on BibleGateway.'
+        : null
     });
   } catch (err) {
     return next(err);

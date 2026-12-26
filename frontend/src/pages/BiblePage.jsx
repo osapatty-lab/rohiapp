@@ -44,12 +44,14 @@ const BIBLE_BOOKS = [
 
 const FALLBACK_TRANSLATIONS = [
   { code: 'kjv', label: 'KJV', name: 'King James Version' },
+  { code: 'niv', label: 'NIV', name: 'New International Version', copyrighted: true },
   { code: 'nkjv', label: 'NKJV', name: 'New King James Version' },
   { code: 'esv', label: 'ESV', name: 'English Standard Version' },
   { code: 'nlt', label: 'NLT', name: 'New Living Translation' },
   { code: 'amp', label: 'AMP', name: 'Amplified Bible' },
   { code: 'nasb', label: 'NASB', name: 'New American Standard Bible' },
   { code: 'msg', label: 'MSG', name: 'The Message' },
+  { code: 'bsb', label: 'BSB', name: 'Berean Standard Bible' },
   { code: 'web', label: 'WEB', name: 'World English Bible' },
   { code: 'asv', label: 'ASV', name: 'American Standard Version' },
   { code: 'bbe', label: 'BBE', name: 'Bible in Basic English' }
@@ -147,7 +149,7 @@ export default function BiblePage() {
             Holy Bible
           </h1>
           <p className="mt-0.5 text-sm text-slate-500">
-            Read Scripture in KJV, NKJV, ESV, NLT, AMP, NASB, MSG, WEB, ASV, and BBE — right inside the app.
+            Read Scripture in KJV, NIV, NKJV, ESV, NLT, AMP, NASB, MSG, BSB, WEB, ASV, and BBE.
           </p>
         </div>
 
@@ -312,6 +314,25 @@ export default function BiblePage() {
             </button>
           </div>
         </div>
+
+        {passage?.notice && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200">
+            <div className="flex items-start gap-2">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <p>{passage.notice}</p>
+            </div>
+            {passage.externalUrl && (
+              <a
+                href={passage.externalUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-primary shrink-0 py-1.5 px-3 text-[11px]"
+              >
+                Read exact NIV on BibleGateway <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              </a>
+            )}
+          </div>
+        )}
 
         {loading ? (
           <div className="flex items-center justify-center gap-2 py-16 text-sm text-slate-500">

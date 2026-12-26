@@ -55,14 +55,17 @@ describe('Phase 5 — Church Suite (Bible, Notes, Events, Church Info, Paystack 
     await pool.end();
   });
 
-  it('lists Bible translations including KJV, NKJV, ESV, NLT, AMP, NASB, MSG, WEB (all in-app)', async () => {
+  it('lists Bible translations including KJV, NIV, NKJV, ESV, NLT, AMP, NASB, MSG, BSB, WEB and serves NIV preview cleanly', async () => {
     const res = await reqJson('GET', '/api/bible/translations');
     assert.equal(res.status, 200);
     const codes = res.data.translations.map((t) => t.code);
-    for (const c of ['kjv', 'nkjv', 'esv', 'nlt', 'amp', 'nasb', 'msg', 'web']) {
+    for (const c of ['kjv', 'niv', 'nkjv', 'esv', 'nlt', 'amp', 'nasb', 'msg', 'bsb', 'web']) {
       assert.ok(codes.includes(c), `missing translation ${c}`);
     }
-    assert.ok(res.data.translations.every((t) => t.copyrighted === false));
+    const niv = await reqJson('GET', '/api/bible/passage?book=John&chapter=3&translation=niv');
+    assert.equal(niv.status, 200);
+    assert.ok(Array.isArray(niv.data.verses) && niv.data.verses.length > 0);
+    assert.ok(String(niv.data.externalUrl || '').includes('biblegateway.com'));
   });
 
   it('runs Sermon Notes CRUD scoped to authenticated user', async () => {
