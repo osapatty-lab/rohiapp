@@ -24,6 +24,8 @@ module.exports = {
   smtpPort: Number(process.env.SMTP_PORT) || 587,
   smtpUser: process.env.SMTP_USER || '',
   smtpPass: process.env.SMTP_PASS || '',
+  brevoApiKey: process.env.BREVO_API_KEY || '',
+  resendApiKey: process.env.RESEND_API_KEY || '',
   pgPoolMax: Number(process.env.PG_POOL_MAX) || 15,
   maxConcurrentUploads: Number(process.env.MAX_CONCURRENT_UPLOADS) || 4
 };

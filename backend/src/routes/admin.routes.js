@@ -1196,12 +1196,15 @@ function sanitizeSettings(rows) {
     } else if (row.key === 'smtp') {
       const val = row.value || {};
       settings[row.key] = {
+        provider: val.provider || (val.api_key ? 'brevo' : val.host ? 'smtp' : 'brevo'),
         host: val.host || '',
         port: Number(val.port) || 587,
         user: val.user || '',
         from: val.from || '',
         has_pass: Boolean(val.pass && String(val.pass).trim()),
-        pass: ''
+        pass: '',
+        has_api_key: Boolean(val.api_key && String(val.api_key).trim()),
+        api_key: ''
       };
     } else {
       settings[row.key] = row.value;
@@ -1241,8 +1244,12 @@ router.put('/settings/update', requireAdminRole(), async (req, res, next) => {
         let valueToStore = { ...payload[key] };
         if (key === 'smtp') {
           delete valueToStore.has_pass;
+          delete valueToStore.has_api_key;
           const existingRes = await query(`SELECT value FROM system_settings WHERE key = 'smtp'`);
           const existingSmtp = existingRes.rows[0]?.value || {};
+          valueToStore.provider = ['brevo', 'resend', 'smtp'].includes(valueToStore.provider)
+            ? valueToStore.provider
+            : existingSmtp.provider || 'brevo';
           valueToStore.host = String(valueToStore.host || '').trim();
           valueToStore.port = Number(valueToStore.port) || 587;
           valueToStore.user = String(valueToStore.user || '').trim();
@@ -1250,7 +1257,12 @@ router.put('/settings/update', requireAdminRole(), async (req, res, next) => {
           if (!valueToStore.pass || !String(valueToStore.pass).trim()) {
             valueToStore.pass = existingSmtp.pass || '';
           } else {
-            valueToStore.pass = String(valueToStore.pass).trim();
+            valueToStore.pass = String(valueToStore.pass).replace(/\s+/g, '');
+          }
+          if (!valueToStore.api_key || !String(valueToStore.api_key).trim()) {
+            valueToStore.api_key = existingSmtp.api_key || '';
+          } else {
+            valueToStore.api_key = String(valueToStore.api_key).trim();
           }
         }
         if (key === 'oauth') {

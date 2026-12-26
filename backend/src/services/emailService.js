@@ -18,6 +18,18 @@ function primaryClientUrl() {
     .replace(/\/$/, '');
 }
 
+function parseFromAddress(from, fallbackName) {
+  const str = String(from || '').trim();
+  const match = str.match(/^(.*?)\s*<([^>]+)>$/);
+  if (match) {
+    return {
+      name: match[1].trim().replace(/^"|"$/g, '') || fallbackName,
+      email: match[2].trim()
+    };
+  }
+  return { name: fallbackName, email: str };
+}
+
 async function getChurchAndEmailConfig() {
   let church = {
     name: 'The Rohi Church',
@@ -46,7 +58,15 @@ async function getChurchAndEmailConfig() {
   const host = (env.smtpHost || smtpDb.host || '').trim();
   const port = Number(env.smtpPort || smtpDb.port || 587) || 587;
   const user = (env.smtpUser || smtpDb.user || '').trim();
-  const pass = (env.smtpPass || smtpDb.pass || '').trim();
+  const pass = String(env.smtpPass || smtpDb.pass || '').replace(/\s+/g, '');
+  const apiKey = String(
+    smtpDb.api_key || env.brevoApiKey || env.resendApiKey || ''
+  ).trim();
+  const provider = String(
+    smtpDb.provider ||
+      (env.brevoApiKey ? 'brevo' : env.resendApiKey ? 'resend' : host ? 'smtp' : 'brevo')
+  ).toLowerCase();
+
   const fromAddress = (
     smtpDb.from ||
     (env.emailFrom && env.emailFrom !== 'noreply@faithflow.app' ? env.emailFrom : '') ||
@@ -59,25 +79,115 @@ async function getChurchAndEmailConfig() {
   return {
     church,
     appName,
-    smtp: { host, port, user, pass, from }
+    smtp: { provider, apiKey, host, port, user, pass, from }
   };
 }
 
 function isSmtpConfiguredSync() {
-  return Boolean(env.smtpHost && env.smtpUser && env.smtpPass);
+  return Boolean(
+    env.brevoApiKey || env.resendApiKey || (env.smtpHost && env.smtpUser && env.smtpPass)
+  );
 }
 
-function createTransporter(smtp) {
-  if (!smtp || !smtp.host || !smtp.user || !smtp.pass) return null;
-  return nodemailer.createTransport({
+function formatMailError(err, smtp = {}) {
+  const code = String(err?.code || '').toUpperCase();
+  const msg = String(err?.message || 'Unknown email error');
+  if (
+    code === 'ETIMEDOUT' ||
+    code === 'ESOCKET' ||
+    code === 'ECONNREFUSED' ||
+    /timeout|timed out/i.test(msg)
+  ) {
+    return `SMTP connection timed out on port ${smtp.port || 587}. Free cloud hosts like Render block outbound SMTP ports (25/465/587). Switch Email Method to Brevo (Free HTTPS API) or Resend above to send emails reliably over HTTPS.`;
+  }
+  if (code === 'EAUTH' || /535|invalid login|username and password not accepted/i.test(msg)) {
+    return 'SMTP authentication failed — check your church email and 16-character Gmail App Password.';
+  }
+  return msg;
+}
+
+async function dispatchMail({ smtp, church, to, subject, text, html }) {
+  const sender = parseFromAddress(smtp.from, church.name || 'The Rohi Church');
+
+  // 1. Brevo HTTPS API (works on Render Free Tier — port 443, 300 free emails/day)
+  if ((smtp.provider === 'brevo' || env.brevoApiKey) && smtp.apiKey) {
+    const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      signal: AbortSignal.timeout(12000),
+      headers: {
+        'api-key': smtp.apiKey,
+        'Content-Type': 'application/json',
+        Accept: 'application/json'
+      },
+      body: JSON.stringify({
+        sender: { name: sender.name, email: sender.email },
+        to: [{ email: to }],
+        subject,
+        htmlContent: html,
+        textContent: text
+      })
+    });
+    if (!res.ok) {
+      const body = await res.text().catch(() => '');
+      throw new Error(`Brevo API error (${res.status}): ${body.slice(0, 220)}`);
+    }
+    return { sent: true, provider: 'brevo' };
+  }
+
+  // 2. Resend HTTPS API (works on Render Free Tier — port 443)
+  if ((smtp.provider === 'resend' || env.resendApiKey) && smtp.apiKey) {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      signal: AbortSignal.timeout(12000),
+      headers: {
+        Authorization: `Bearer ${smtp.apiKey}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        from: smtp.from,
+        to: [to],
+        subject,
+        html,
+        text
+      })
+    });
+    if (!res.ok) {
+      const body = await res.text().catch(() => '');
+      throw new Error(`Resend API error (${res.status}): ${body.slice(0, 220)}`);
+    }
+    return { sent: true, provider: 'resend' };
+  }
+
+  // 3. Standard SMTP (local dev / paid servers that allow outbound SMTP)
+  if (!smtp.host || !smtp.user || !smtp.pass) {
+    return {
+      sent: false,
+      error:
+        'Email delivery is not configured yet. Choose Brevo (Free HTTPS API) and paste your API key, or configure SMTP.'
+    };
+  }
+
+  const transporter = nodemailer.createTransport({
     host: smtp.host,
     port: smtp.port,
     secure: smtp.port === 465,
+    family: 4,
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
     auth: {
       user: smtp.user,
       pass: smtp.pass
     }
   });
+  await transporter.sendMail({
+    from: smtp.from,
+    to,
+    subject,
+    text,
+    html
+  });
+  return { sent: true, provider: 'smtp' };
 }
 
 function buildChurchEmailLayout({ church, appName, heading, bodyHtml, ctaLabel, ctaUrl, footerNote }) {
@@ -142,21 +252,15 @@ async function sendVerificationEmail(email, token, { username = '' } = {}) {
   });
   const text = `Welcome to ${church.name} (${appName})!\n\nPlease verify your email address:\n${verifyUrl}\n\nGrace & Peace,\n${church.name}`;
 
-  const transporter = createTransporter(smtp);
-  if (transporter) {
-    try {
-      await transporter.sendMail({
-        from: smtp.from,
-        to: email,
-        subject,
-        text,
-        html
-      });
-      return { sent: true, html, text, subject, churchName: church.name };
-    } catch (err) {
-      console.error('[EmailService] Verification email failed:', err.message);
+  try {
+    const result = await dispatchMail({ smtp, church, to: email, subject, text, html });
+    if (result.sent) {
+      return { sent: true, provider: result.provider, html, text, subject, churchName: church.name };
     }
+  } catch (err) {
+    console.error('[EmailService] Verification email failed:', formatMailError(err, smtp));
   }
+
   return {
     sent: false,
     html: env.nodeEnv !== 'production' ? html : undefined,
@@ -182,30 +286,19 @@ async function sendPasswordResetEmail(email, token) {
   });
   const text = `Reset your ${appName} password (valid for 1 hour):\n${resetUrl}\n\nGrace & Peace,\n${church.name}`;
 
-  const transporter = createTransporter(smtp);
-  if (transporter) {
-    try {
-      await transporter.sendMail({
-        from: smtp.from,
-        to: email,
-        subject,
-        text,
-        html
-      });
-      return { sent: true, subject, churchName: church.name };
-    } catch (err) {
-      console.error('[EmailService] Password reset email failed:', err.message);
+  try {
+    const result = await dispatchMail({ smtp, church, to: email, subject, text, html });
+    if (result.sent) {
+      return { sent: true, provider: result.provider, subject, churchName: church.name };
     }
+  } catch (err) {
+    console.error('[EmailService] Password reset email failed:', formatMailError(err, smtp));
   }
   return { sent: false, directReset: true, subject, churchName: church.name };
 }
 
 async function sendTestEmail(toEmail) {
   const { church, appName, smtp } = await getChurchAndEmailConfig();
-  const transporter = createTransporter(smtp);
-  if (!transporter) {
-    return { sent: false, error: 'SMTP is not configured yet. Enter SMTP host, username, and password first.' };
-  }
   const html = buildChurchEmailLayout({
     church,
     appName,
@@ -213,14 +306,24 @@ async function sendTestEmail(toEmail) {
     bodyHtml: `<p style="margin:0;">Your church email settings are configured correctly. New members who sign up on <strong>${escapeHtml(appName)}</strong> will receive verification emails signed by <strong>${escapeHtml(church.name)}</strong>.</p>`,
     footerNote: 'Sent from RohiApp Admin → System Config.'
   });
-  await transporter.sendMail({
-    from: smtp.from,
-    to: toEmail,
-    subject: `${church.name} — ${appName} Email Test`,
-    text: `Email delivery test successful from ${church.name} (${appName}).`,
-    html
-  });
-  return { sent: true, churchName: church.name };
+  try {
+    const result = await dispatchMail({
+      smtp,
+      church,
+      to: toEmail,
+      subject: `${church.name} — ${appName} Email Test`,
+      text: `Email delivery test successful from ${church.name} (${appName}).`,
+      html
+    });
+    if (!result.sent) {
+      return { sent: false, error: result.error || 'Email delivery is not configured yet.' };
+    }
+    return { sent: true, provider: result.provider, churchName: church.name };
+  } catch (err) {
+    const friendly = formatMailError(err, smtp);
+    console.error('[EmailService] Test email failed:', friendly);
+    return { sent: false, error: friendly };
+  }
 }
 
 module.exports = {

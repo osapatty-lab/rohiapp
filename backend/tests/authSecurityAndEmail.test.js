@@ -197,3 +197,27 @@ test('Google signup with academicsdocuments@gmail.com persists & production reje
     await query('DELETE FROM users WHERE LOWER(email) = LOWER($1)', [targetEmail]);
   }
 });
+
+test('POST /api/admin/settings/test-email returns clean 400 (never 500) and masks smtp.api_key', async () => {
+  const login = await reqJson('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'admin@faithflow.app', password: process.env.ADMIN_PASSWORD || 'Admin123!' }
+  });
+  assert.equal(login.status, 200);
+  const adminToken = login.data.token;
+
+  const settings = await reqJson('/api/admin/settings', { token: adminToken });
+  assert.equal(settings.status, 200);
+  if (settings.data.settings.smtp) {
+    assert.equal(settings.data.settings.smtp.api_key, '');
+    assert.equal(settings.data.settings.smtp.pass, '');
+  }
+
+  const testMail = await reqJson('/api/admin/settings/test-email', {
+    method: 'POST',
+    token: adminToken,
+    body: { email: 'admin@faithflow.app' }
+  });
+  assert.equal(testMail.status, 400, `Expected 400 instead of 500, got ${testMail.status}`);
+  assert.ok(testMail.data.error && !/internal server error/i.test(testMail.data.error));
+});

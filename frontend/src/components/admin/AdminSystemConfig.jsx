@@ -39,6 +39,9 @@ const DEFAULT_SETTINGS = {
     google_client_id: ''
   },
   smtp: {
+    provider: 'brevo',
+    api_key: '',
+    has_api_key: false,
     host: '',
     port: 587,
     user: '',
@@ -86,7 +89,8 @@ export default function AdminSystemConfig({ settings = {}, systemStatus }) {
       smtp: {
         ...DEFAULT_SETTINGS.smtp,
         ...(settings.smtp || {}),
-        pass: ''
+        pass: '',
+        api_key: ''
       }
     });
   }, [settings]);
@@ -327,49 +331,85 @@ export default function AdminSystemConfig({ settings = {}, systemStatus }) {
               className="input"
             />
           </label>
-          <label className="space-y-1">
-            <span className="font-semibold text-slate-500">SMTP Host (e.g., smtp.gmail.com)</span>
-            <input
-              type="text"
-              placeholder="smtp.gmail.com"
-              value={form.smtp.host}
-              onChange={(e) => setForm({ ...form, smtp: { ...form.smtp, host: e.target.value } })}
+          <label className="space-y-1 md:col-span-2">
+            <span className="font-semibold text-slate-500">Email Delivery Method</span>
+            <select
+              value={form.smtp.provider || 'brevo'}
+              onChange={(e) => setForm({ ...form, smtp: { ...form.smtp, provider: e.target.value } })}
               className="input"
-            />
+            >
+              <option value="brevo">Brevo — Free HTTPS API (Recommended for Render, 300 free emails/day)</option>
+              <option value="resend">Resend — Free HTTPS API</option>
+              <option value="smtp">Standard SMTP (Local / Paid Servers Only)</option>
+            </select>
           </label>
-          <label className="space-y-1">
-            <span className="font-semibold text-slate-500">SMTP Port</span>
-            <input
-              type="number"
-              placeholder="587"
-              value={form.smtp.port}
-              onChange={(e) => setForm({ ...form, smtp: { ...form.smtp, port: Number(e.target.value) || 587 } })}
-              className="input"
-            />
-          </label>
-          <label className="space-y-1">
-            <span className="font-semibold text-slate-500">SMTP Username (Church Email)</span>
-            <input
-              type="text"
-              placeholder="hello@therohichurch.org"
-              value={form.smtp.user}
-              onChange={(e) => setForm({ ...form, smtp: { ...form.smtp, user: e.target.value } })}
-              className="input"
-            />
-          </label>
-          <label className="space-y-1">
-            <span className="font-semibold text-slate-500">
-              SMTP Password / App Password {form.smtp.has_pass ? '(Saved — leave blank to keep)' : ''}
-            </span>
-            <input
-              type="password"
-              autoComplete="new-password"
-              placeholder={form.smtp.has_pass ? '•••••••• (saved)' : 'Enter app password'}
-              value={form.smtp.pass}
-              onChange={(e) => setForm({ ...form, smtp: { ...form.smtp, pass: e.target.value } })}
-              className="input"
-            />
-          </label>
+
+          {(form.smtp.provider === 'brevo' || form.smtp.provider === 'resend') ? (
+            <label className="space-y-1 md:col-span-2">
+              <span className="font-semibold text-slate-500">
+                {form.smtp.provider === 'brevo' ? 'Brevo' : 'Resend'} API Key{' '}
+                {form.smtp.has_api_key ? '(Saved — leave blank to keep)' : ''}
+              </span>
+              <input
+                type="password"
+                autoComplete="new-password"
+                placeholder={form.smtp.has_api_key ? '•••••••• (saved)' : form.smtp.provider === 'brevo' ? 'xkeysib-...' : 're_...'}
+                value={form.smtp.api_key}
+                onChange={(e) => setForm({ ...form, smtp: { ...form.smtp, api_key: e.target.value } })}
+                className="input"
+              />
+            </label>
+          ) : (
+            <>
+              <div className="md:col-span-2 rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-[11px] text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200">
+                Note: Free cloud hosts like Render block outbound SMTP ports (25/465/587). Use <strong>Brevo (Free HTTPS API)</strong> above so emails send reliably from Render.
+              </div>
+              <label className="space-y-1">
+                <span className="font-semibold text-slate-500">SMTP Host (e.g., smtp.gmail.com)</span>
+                <input
+                  type="text"
+                  placeholder="smtp.gmail.com"
+                  value={form.smtp.host}
+                  onChange={(e) => setForm({ ...form, smtp: { ...form.smtp, host: e.target.value } })}
+                  className="input"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="font-semibold text-slate-500">SMTP Port</span>
+                <input
+                  type="number"
+                  placeholder="587"
+                  value={form.smtp.port}
+                  onChange={(e) => setForm({ ...form, smtp: { ...form.smtp, port: Number(e.target.value) || 587 } })}
+                  className="input"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="font-semibold text-slate-500">SMTP Username (Church Email)</span>
+                <input
+                  type="text"
+                  placeholder="hello@therohichurch.org"
+                  value={form.smtp.user}
+                  onChange={(e) => setForm({ ...form, smtp: { ...form.smtp, user: e.target.value } })}
+                  className="input"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="font-semibold text-slate-500">
+                  SMTP Password / App Password {form.smtp.has_pass ? '(Saved — leave blank to keep)' : ''}
+                </span>
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder={form.smtp.has_pass ? '•••••••• (saved)' : 'Enter app password'}
+                  value={form.smtp.pass}
+                  onChange={(e) => setForm({ ...form, smtp: { ...form.smtp, pass: e.target.value } })}
+                  className="input"
+                />
+              </label>
+            </>
+          )}
+
           <label className="space-y-1 md:col-span-2">
             <span className="font-semibold text-slate-500">From Address (emails are automatically signed by your Church Name)</span>
             <input
