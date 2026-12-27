@@ -20,6 +20,7 @@ export default function RegisterPage() {
   });
   const [localError, setLocalError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [createdInfo, setCreatedInfo] = useState(null);
 
   useEffect(() => {
@@ -36,6 +37,11 @@ export default function RegisterPage() {
     }
     if (!/[A-Za-z]/.test(form.password) || !/\d/.test(form.password) || form.password.length < 8) {
       setLocalError('Password must be at least 8 characters and include both a letter and a number.');
+      return;
+    }
+
+    if (!acceptedTerms) {
+      setLocalError('Please agree to the Terms of Service and Privacy Policy to continue.');
       return;
     }
 
@@ -185,17 +191,33 @@ export default function RegisterPage() {
             />
           </div>
 
-          <button type="submit" disabled={loading} className="btn-accent w-full">
+          <label htmlFor="reg-terms" className="flex cursor-pointer items-start gap-2.5 text-xs text-slate-600 dark:text-slate-300">
+            <input
+              id="reg-terms"
+              type="checkbox"
+              required
+              checked={acceptedTerms}
+              onChange={(e) => setAcceptedTerms(e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-primary focus:ring-primary"
+            />
+            <span>
+              I agree to the{' '}
+              <Link to="/terms" className="font-semibold text-primary hover:underline">
+                Terms of Service
+              </Link>
+              , Community Guidelines, and{' '}
+              <Link to="/privacy" className="font-semibold text-primary hover:underline">
+                Privacy Policy
+              </Link>
+              .
+            </span>
+          </label>
+
+          <button type="submit" disabled={loading || !acceptedTerms} className="btn-accent w-full">
             <UserPlus className="h-4 w-4" aria-hidden="true" />
             {loading ? 'Creating account...' : 'Create Account'}
           </button>
         </form>
-
-        <div className="my-5 flex items-center gap-3 text-xs text-slate-400">
-          <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
-          <span>or sign up with verified Google</span>
-          <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
-        </div>
 
         <GoogleSignInButton mode="signup" onSuccess={() => navigate('/', { replace: true })} />
 

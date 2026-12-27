@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { ThumbsUp, ThumbsDown, Reply, Flag, Send } from 'lucide-react';
-import { postComment, reactToComment } from '../../store/slices/communitySlice';
+import { postComment, reactToComment, fetchCommunityFeed } from '../../store/slices/communitySlice';
 import { addToast } from '../../store/slices/uiSlice';
 import ReportModal from './ReportModal';
 
@@ -98,7 +98,7 @@ function CommentItem({ comment, devotionId, onReport, depth = 0 }) {
           </button>
           <button
             type="button"
-            onClick={() => onReport(comment.id)}
+            onClick={() => onReport(comment)}
             className="ml-auto inline-flex items-center gap-1 text-slate-400 hover:text-rose-500"
             aria-label="Report comment"
           >
@@ -110,6 +110,8 @@ function CommentItem({ comment, devotionId, onReport, depth = 0 }) {
         {replyOpen && (
           <form onSubmit={handleReply} className="mt-3 flex gap-2">
             <input
+              id={`reply-comment-${comment.id}`}
+              name={`reply-${comment.id}`}
               type="text"
               value={replyText}
               onChange={(e) => setReplyText(e.target.value)}
@@ -162,7 +164,7 @@ export default function CommentThread({ comments = [], devotionId, prompt }) {
     <section className="card p-5" aria-label="Discussion thread">
       <h3 className="text-base font-bold text-ink dark:text-white">Community Discussion</h3>
       {prompt && (
-        <p className="mt-1 rounded-xl bg-primary/5 px-3.5 py-2.5 text-sm font-medium text-primary dark:bg-primary/15">
+        <p className="mt-1 rounded-xl bg-primary/5 px-3.5 py-2.5 text-sm font-medium text-primary dark:bg-primary/20 dark:text-emerald-300">
           {prompt}
         </p>
       )}
@@ -170,6 +172,8 @@ export default function CommentThread({ comments = [], devotionId, prompt }) {
       {devotionId && (
         <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-2 sm:flex-row">
           <input
+            id="community-comment-input"
+            name="comment"
             type="text"
             value={content}
             onChange={(e) => setContent(e.target.value)}
@@ -193,7 +197,7 @@ export default function CommentThread({ comments = [], devotionId, prompt }) {
               key={c.id}
               comment={c}
               devotionId={devotionId}
-              onReport={(id) => setReportTarget(id)}
+              onReport={(commentObj) => setReportTarget(commentObj)}
             />
           ))
         )}
@@ -203,7 +207,10 @@ export default function CommentThread({ comments = [], devotionId, prompt }) {
         isOpen={Boolean(reportTarget)}
         onClose={() => setReportTarget(null)}
         targetType="comment"
-        targetId={reportTarget}
+        targetId={reportTarget?.id}
+        targetUserId={reportTarget?.user_id}
+        targetUsername={reportTarget?.username}
+        onBlocked={() => dispatch(fetchCommunityFeed(devotionId || undefined))}
       />
     </section>
   );

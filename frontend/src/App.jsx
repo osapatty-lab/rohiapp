@@ -23,6 +23,8 @@ const NotesPage = lazy(() => import('./pages/NotesPage'));
 const EventsPage = lazy(() => import('./pages/EventsPage'));
 const GivePage = lazy(() => import('./pages/GivePage'));
 const AboutChurchPage = lazy(() => import('./pages/AboutChurchPage'));
+const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage'));
+const TermsPage = lazy(() => import('./pages/TermsPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 const AdminPage = lazy(() => import('./pages/AdminPage'));
 
@@ -55,7 +57,7 @@ export default function App() {
   }, [dispatch]);
 
   return (
-    <BrowserRouter>
+    <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <Layout>
         <Suspense fallback={<LoadingSpinner label="Loading page..." />}>
           <Routes>
@@ -71,6 +73,9 @@ export default function App() {
             <Route path="/services" element={<Navigate to="/events" replace />} />
             <Route path="/give" element={<GivePage />} />
             <Route path="/about" element={<AboutChurchPage />} />
+            <Route path="/privacy" element={<PrivacyPolicyPage />} />
+            <Route path="/terms" element={<TermsPage />} />
+            <Route path="/delete-account" element={<Navigate to="/privacy#data-deletion" replace />} />
             <Route
               path="/profile"
               element={

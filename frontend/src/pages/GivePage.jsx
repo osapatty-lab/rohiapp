@@ -204,6 +204,7 @@ export default function GivePage() {
           </div>
           <input
             id="give-amount"
+            name="amount"
             type="number"
             min="1"
             step="0.01"
@@ -219,6 +220,8 @@ export default function GivePage() {
           <label className="space-y-1 text-xs">
             <span className="font-semibold text-slate-500">Full Name</span>
             <input
+              id="give-donor-name"
+              name="donor_name"
               type="text"
               value={form.donor_name}
               onChange={(e) => setForm({ ...form, donor_name: e.target.value })}
@@ -230,6 +233,8 @@ export default function GivePage() {
           <label className="space-y-1 text-xs">
             <span className="font-semibold text-slate-500">Email (for receipt)</span>
             <input
+              id="give-donor-email"
+              name="donor_email"
               type="email"
               value={form.donor_email}
               onChange={(e) => setForm({ ...form, donor_email: e.target.value })}
@@ -243,6 +248,8 @@ export default function GivePage() {
         <label className="block space-y-1 text-xs">
           <span className="font-semibold text-slate-500">Note / Prayer Request (optional)</span>
           <textarea
+            id="give-note"
+            name="note"
             rows={2}
             value={form.note}
             onChange={(e) => setForm({ ...form, note: e.target.value })}
@@ -260,6 +267,10 @@ export default function GivePage() {
             {submitting ? 'Redirecting...' : `Give ${symbol}${Number(form.amount || 0).toFixed(2)} with Paystack`}
           </button>
         </div>
+
+        <p className="border-t border-slate-100 pt-3 text-[11px] leading-relaxed text-slate-500 dark:border-darkborder dark:text-slate-400">
+          All tithes, offerings, and donations are 100% voluntary charitable contributions supporting church ministry and do not unlock digital features, subscriptions, or in-app goods.
+        </p>
       </form>
 
       {user && myDonations.length > 0 && (

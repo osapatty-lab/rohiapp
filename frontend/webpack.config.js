@@ -53,6 +53,9 @@ module.exports = (_env, argv) => {
         patterns: [
           { from: 'public/sw.js', to: 'sw.js' },
           { from: 'public/rohi-logo.png', to: 'rohi-logo.png' },
+          { from: 'public/icon-192.png', to: 'icon-192.png' },
+          { from: 'public/icon-512.png', to: 'icon-512.png' },
+          { from: 'public/icon-512-maskable.png', to: 'icon-512-maskable.png' },
           { from: 'public/manifest.json', to: 'manifest.json' },
           { from: 'public/_redirects', to: '_redirects' },
           { from: 'public/_headers', to: '_headers' },

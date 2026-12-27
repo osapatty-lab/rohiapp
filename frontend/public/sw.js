@@ -1,9 +1,11 @@
-const STATIC_CACHE = 'rohiapp-static-v4';
-const API_CACHE = 'rohiapp-api-v4';
+const STATIC_CACHE = 'rohiapp-static-v5';
+const API_CACHE = 'rohiapp-api-v5';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(STATIC_CACHE).then((cache) => cache.addAll(['/manifest.json', '/rohi-logo.png']))
+    caches.open(STATIC_CACHE).then((cache) =>
+      cache.addAll(['/manifest.json', '/rohi-logo.png', '/icon-192.png', '/icon-512.png'])
+    )
   );
   self.skipWaiting();
 });

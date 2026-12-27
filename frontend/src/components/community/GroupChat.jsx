@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Send } from 'lucide-react';
+import { Send, Flag } from 'lucide-react';
 import api from '../../services/api';
 import { getSocket } from '../../services/socket';
 import { addToast } from '../../store/slices/uiSlice';
+import ReportModal from './ReportModal';
 
 export default function GroupChat({ group }) {
   const dispatch = useDispatch();
@@ -11,6 +12,7 @@ export default function GroupChat({ group }) {
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState('');
   const [typingUser, setTypingUser] = useState('');
+  const [reportTarget, setReportTarget] = useState(null);
   const bottomRef = useRef(null);
 
   useEffect(() => {
@@ -99,9 +101,20 @@ export default function GroupChat({ group }) {
             const isMine = m.user_id === user.id;
             return (
               <div key={m.id} className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}>
-                <span className="mb-0.5 text-[10px] font-semibold text-slate-400">
-                  @{m.username}
-                </span>
+                <div className="mb-0.5 flex items-center gap-1.5 text-[10px] font-semibold text-slate-400">
+                  <span>@{m.username}</span>
+                  {!isMine && (
+                    <button
+                      type="button"
+                      onClick={() => setReportTarget(m)}
+                      className="text-slate-300 hover:text-rose-500"
+                      aria-label={`Report message from @${m.username}`}
+                      title="Report / block user"
+                    >
+                      <Flag className="h-2.5 w-2.5" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
                 <div
                   className={`max-w-[80%] rounded-2xl px-3.5 py-2 text-sm ${
                     isMine
@@ -140,6 +153,18 @@ export default function GroupChat({ group }) {
           <Send className="h-4 w-4" />
         </button>
       </form>
+
+      <ReportModal
+        isOpen={Boolean(reportTarget)}
+        onClose={() => setReportTarget(null)}
+        targetType="group_message"
+        targetId={reportTarget?.id}
+        targetUserId={reportTarget?.user_id}
+        targetUsername={reportTarget?.username}
+        onBlocked={(blockedId) =>
+          setMessages((prev) => prev.filter((m) => Number(m.user_id) !== Number(blockedId)))
+        }
+      />
     </div>
   );
 }

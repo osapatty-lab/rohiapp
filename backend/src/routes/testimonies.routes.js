@@ -29,9 +29,11 @@ router.get('/', optionalAuth, async (req, res, next) => {
     const viewerId = req.user ? req.user.id : null;
     const params = [];
     let hasAmenedSql = 'FALSE AS has_amened';
+    let blockFilterSql = '';
     if (viewerId) {
       params.push(viewerId);
       hasAmenedSql = `EXISTS(SELECT 1 FROM testimony_amens ta WHERE ta.testimony_id = t.id AND ta.user_id = $1) AS has_amened`;
+      blockFilterSql = `WHERE (t.user_id IS NULL OR NOT EXISTS (SELECT 1 FROM user_blocks ub WHERE ub.blocker_id = $1 AND ub.blocked_user_id = t.user_id))`;
     }
     const { rows } = await query(
       `SELECT t.id, t.user_id, t.title, t.content, t.is_anonymous, t.amen_count, t.created_at,
@@ -39,6 +41,7 @@ router.get('/', optionalAuth, async (req, res, next) => {
               ${hasAmenedSql}
        FROM testimonies t
        LEFT JOIN users u ON u.id = t.user_id
+       ${blockFilterSql}
        ORDER BY t.created_at DESC
        LIMIT 60`,
       params

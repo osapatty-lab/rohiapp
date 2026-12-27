@@ -1,6 +1,7 @@
 const express = require('express');
+const bcrypt = require('bcryptjs');
 const { body } = require('express-validator');
-const { query } = require('../config/db');
+const { query, pool } = require('../config/db');
 const { authenticate } = require('../middleware/auth');
 const { uploadAvatar } = require('../middleware/upload');
 const { handleValidation } = require('../middleware/validate');
@@ -151,6 +152,136 @@ router.get('/progress', authenticate, async (req, res, next) => {
     });
   } catch (err) {
     return next(err);
+  }
+});
+
+// GET /api/users/blocked
+router.get('/blocked', authenticate, async (req, res, next) => {
+  try {
+    const { rows } = await query(
+      `SELECT u.id, u.username, u.profile_picture, ub.created_at AS blocked_at
+       FROM user_blocks ub
+       JOIN users u ON u.id = ub.blocked_user_id
+       WHERE ub.blocker_id = $1
+       ORDER BY ub.created_at DESC`,
+      [req.user.id]
+    );
+    return res.json({ blockedUsers: rows });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// POST /api/users/block/:userId
+router.post('/block/:userId', authenticate, async (req, res, next) => {
+  try {
+    const blockedUserId = Number(req.params.userId);
+    if (!Number.isInteger(blockedUserId) || blockedUserId <= 0) {
+      return res.status(400).json({ error: 'Invalid user ID' });
+    }
+    if (blockedUserId === Number(req.user.id)) {
+      return res.status(400).json({ error: 'You cannot block your own account.' });
+    }
+    const target = await query('SELECT id, username FROM users WHERE id = $1', [blockedUserId]);
+    if (!target.rows.length) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    await query(
+      `INSERT INTO user_blocks (blocker_id, blocked_user_id)
+       VALUES ($1, $2)
+       ON CONFLICT (blocker_id, blocked_user_id) DO NOTHING`,
+      [req.user.id, blockedUserId]
+    );
+    return res.status(201).json({
+      blocked: true,
+      user: target.rows[0],
+      message: `@${target.rows[0].username} has been blocked. Their posts are now hidden from your feed.`
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// DELETE /api/users/block/:userId
+router.delete('/block/:userId', authenticate, async (req, res, next) => {
+  try {
+    const blockedUserId = Number(req.params.userId);
+    if (!Number.isInteger(blockedUserId) || blockedUserId <= 0) {
+      return res.status(400).json({ error: 'Invalid user ID' });
+    }
+    await query(
+      'DELETE FROM user_blocks WHERE blocker_id = $1 AND blocked_user_id = $2',
+      [req.user.id, blockedUserId]
+    );
+    return res.json({ unblocked: true, userId: blockedUserId });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// DELETE /api/users/me — In-app permanent account deletion (Apple 5.1.1(v) & Google Play Data Deletion)
+router.delete('/me', authenticate, async (req, res, next) => {
+  const client = await pool.connect();
+  try {
+    const { password = '', confirmation = '' } = req.body || {};
+    if (String(confirmation).trim() !== 'DELETE') {
+      return res.status(400).json({ error: 'Please type DELETE to confirm permanent account deletion.' });
+    }
+
+    const { rows } = await client.query(
+      'SELECT id, role, auth_provider, password_hash FROM users WHERE id = $1',
+      [req.user.id]
+    );
+    const current = rows[0];
+    if (!current) {
+      return res.status(404).json({ error: 'Account not found.' });
+    }
+
+    // Prevent deleting the sole remaining super_admin
+    if (current.role === 'super_admin') {
+      const countRes = await client.query(
+        "SELECT COUNT(*)::int AS cnt FROM users WHERE role = 'super_admin' AND id <> $1",
+        [current.id]
+      );
+      if ((countRes.rows[0]?.cnt || 0) < 1) {
+        return res.status(400).json({
+          error: 'Cannot delete the sole super_admin account. Assign another super_admin first.'
+        });
+      }
+    }
+
+    // Verify password for local accounts with a password_hash
+    if (current.password_hash && current.auth_provider === 'local') {
+      if (!password) {
+        return res.status(400).json({ error: 'Current password is required to delete your account.' });
+      }
+      const match = await bcrypt.compare(String(password), current.password_hash);
+      if (!match) {
+        return res.status(400).json({ error: 'Incorrect password.' });
+      }
+    }
+
+    await client.query('BEGIN');
+    // Anonymize donations & testimonies (already ON DELETE SET NULL, safe explicit cleanup)
+    await client.query('UPDATE donations SET user_id = NULL WHERE user_id = $1', [current.id]);
+    await client.query('DELETE FROM users WHERE id = $1', [current.id]);
+    await client.query('COMMIT');
+
+    res.clearCookie('token');
+    res.clearCookie('csrfToken');
+    return res.json({
+      deleted: true,
+      message: 'Your account and associated personal data have been permanently deleted.'
+    });
+  } catch (err) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      // ignore rollback failure
+    }
+    return next(err);
+  } finally {
+    client.release();
   }
 });
 

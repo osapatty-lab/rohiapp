@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { MapPin, Phone, Mail, Clock, ExternalLink, MessageCircle, Globe, Church, Loader2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { MapPin, Phone, Mail, Clock, ExternalLink, MessageCircle, Globe, Church, Loader2, ShieldCheck, FileText } from 'lucide-react';
 import api, { normalizeHref } from '../services/api';
 
 export default function AboutChurchPage() {
@@ -166,6 +167,24 @@ export default function AboutChurchPage() {
               </div>
             </div>
           )}
+        </div>
+      </div>
+
+      {/* Legal & Privacy */}
+      <div className="card flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-sm font-extrabold text-ink dark:text-white">Legal &amp; Privacy</h2>
+          <p className="text-xs text-slate-500">Review our privacy practices, data deletion instructions, and community guidelines.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/privacy" className="btn-secondary py-1.5 text-xs">
+            <ShieldCheck className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+            Privacy Policy
+          </Link>
+          <Link to="/terms" className="btn-secondary py-1.5 text-xs">
+            <FileText className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+            Terms of Service
+          </Link>
         </div>
       </div>
     </div>

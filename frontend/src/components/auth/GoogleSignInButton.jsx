@@ -113,28 +113,24 @@ export default function GoogleSignInButton({ mode = 'signin', onSuccess }) {
     };
   }, [clientId, dispatch, mode, onSuccess]);
 
-  if (loadingConfig) {
-    return (
-      <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-center text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900">
-        Checking Google Sign-In...
-      </div>
-    );
-  }
-
-  if (!clientId) {
-    return (
-      <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-center text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200">
-        Verified Google Sign-In will appear here once the church admin adds the Google OAuth Client ID in Admin &rarr; System Config.
-      </div>
-    );
+  // When Google OAuth is not configured, hide cleanly (Apple Guideline 2.1 — no placeholder/admin notices).
+  if (loadingConfig || !clientId) {
+    return null;
   }
 
   return (
-    <div className="flex flex-col items-center gap-1.5">
-      <div ref={btnRef} className="flex min-h-[44px] w-full justify-center" />
-      {!gsiReady && (
-        <span className="text-[11px] text-slate-400">Loading Google account picker...</span>
-      )}
+    <div className="mt-5 space-y-4">
+      <div className="flex items-center gap-3 text-xs text-slate-400">
+        <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
+        <span>{mode === 'signup' ? 'or sign up with verified Google' : 'or continue with verified Google'}</span>
+        <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
+      </div>
+      <div className="flex flex-col items-center gap-1.5">
+        <div ref={btnRef} className="flex min-h-[44px] w-full justify-center" />
+        {!gsiReady && (
+          <span className="text-[11px] text-slate-400">Loading Google account picker...</span>
+        )}
+      </div>
     </div>
   );
 }

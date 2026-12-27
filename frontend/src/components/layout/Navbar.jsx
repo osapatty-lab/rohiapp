@@ -66,7 +66,7 @@ export default function Navbar() {
               className={({ isActive }) =>
                 `whitespace-nowrap rounded-xl px-2 py-1.5 text-xs font-semibold transition lg:px-2.5 lg:py-2 lg:text-sm ${
                   isActive
-                    ? 'bg-primary/10 text-primary dark:bg-primary/20'
+                    ? 'bg-primary/10 text-primary dark:bg-primary/25 dark:text-emerald-300'
                     : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
                 }`
               }

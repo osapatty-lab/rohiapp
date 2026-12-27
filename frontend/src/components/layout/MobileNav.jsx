@@ -50,7 +50,7 @@ export default function MobileNav() {
           onClick={() => setDrawerOpen(false)}
         >
           <div
-            className="w-full rounded-t-3xl border-t border-[#E2EBE4] bg-white p-5 shadow-2xl dark:border-darkborder dark:bg-darkcard"
+            className="w-full rounded-t-3xl border-t border-[#E2EBE4] bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl dark:border-darkborder dark:bg-darkcard"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-4 flex items-center justify-between">
@@ -89,12 +89,21 @@ export default function MobileNav() {
                 </Link>
               )}
             </div>
+            <div className="mt-4 flex items-center justify-center gap-3 border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-darkborder">
+              <Link to="/privacy" onClick={() => setDrawerOpen(false)} className="hover:text-primary hover:underline">
+                Privacy Policy
+              </Link>
+              <span>&bull;</span>
+              <Link to="/terms" onClick={() => setDrawerOpen(false)} className="hover:text-primary hover:underline">
+                Terms of Service
+              </Link>
+            </div>
           </div>
         </div>
       )}
 
       <nav
-        className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#E2EBE4] bg-surface/95 px-1 py-1.5 backdrop-blur-md dark:border-darkborder dark:bg-darkbg/95 lg:hidden"
+        className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#E2EBE4] bg-surface/95 px-1 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] backdrop-blur-md dark:border-darkborder dark:bg-darkbg/95 lg:hidden"
         aria-label="Mobile navigation"
       >
         <div className="grid grid-cols-5 items-center">
@@ -105,7 +114,7 @@ export default function MobileNav() {
               end={to === '/'}
               className={({ isActive }) =>
                 `flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[11px] font-semibold transition ${
-                  isActive ? 'text-primary' : 'text-slate-500 dark:text-slate-400'
+                  isActive ? 'text-primary dark:text-emerald-300' : 'text-slate-500 dark:text-slate-400'
                 }`
               }
             >

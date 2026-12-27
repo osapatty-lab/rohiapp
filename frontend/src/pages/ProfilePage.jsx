@@ -1,18 +1,26 @@
 import React, { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { Award, Camera, Save, LogOut, Lock, Eye, EyeOff } from 'lucide-react';
+import { Award, Camera, Save, LogOut, Lock, Eye, EyeOff, Trash2, ShieldOff, ShieldCheck, FileText } from 'lucide-react';
 import api, { resolveMediaUrl } from '../services/api';
 import { updateProfile, updatePreferences, setUser, logout } from '../store/slices/authSlice';
 import { addToast } from '../store/slices/uiSlice';
 import CircularProgress from '../components/common/CircularProgress';
+import Modal from '../components/common/Modal';
 
 const WORSHIP_STYLES = ['Local', 'Contemporary', 'Gospel', 'Jazz', 'Afro Gospel', 'Sermon'];
 const CONTENT_FILTERS = ['Anxiety & Peace', 'Relationships', 'Purpose', 'Faith Foundations', 'Mental Health'];
 
 export default function ProfilePage() {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
   const { user } = useSelector((state) => state.auth);
   const [progress, setProgress] = useState(null);
+  const [blockedUsers, setBlockedUsers] = useState([]);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleteConfirmation, setDeleteConfirmation] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
 
   const [username, setUsername] = useState(user?.username || '');
   const [bio, setBio] = useState(user?.bio || '');
@@ -39,7 +47,46 @@ export default function ProfilePage() {
       .get('/users/progress')
       .then((res) => setProgress(res.data))
       .catch(() => {});
+    api
+      .get('/users/blocked')
+      .then((res) => setBlockedUsers(Array.isArray(res.data?.blockedUsers) ? res.data.blockedUsers : []))
+      .catch(() => {});
   }, []);
+
+  const handleUnblock = async (blockedId, blockedUsername) => {
+    try {
+      await api.delete(`/users/block/${blockedId}`);
+      setBlockedUsers((prev) => prev.filter((u) => Number(u.id) !== Number(blockedId)));
+      dispatch(addToast({ type: 'info', message: `@${blockedUsername} has been unblocked.` }));
+    } catch {
+      dispatch(addToast({ type: 'error', message: 'Could not unblock user.' }));
+    }
+  };
+
+  const handleDeleteAccount = async (e) => {
+    e.preventDefault();
+    if (deleteConfirmation.trim() !== 'DELETE') {
+      dispatch(addToast({ type: 'error', message: 'Please type DELETE to confirm.' }));
+      return;
+    }
+    setDeletingAccount(true);
+    try {
+      const res = await api.delete('/users/me', {
+        data: {
+          password: deletePassword,
+          confirmation: deleteConfirmation.trim()
+        }
+      });
+      setDeleteModalOpen(false);
+      dispatch(logout());
+      dispatch(addToast({ type: 'success', message: res.data?.message || 'Account deleted.' }));
+      navigate('/', { replace: true });
+    } catch (err) {
+      dispatch(addToast({ type: 'error', message: err.response?.data?.error || 'Could not delete account.' }));
+    } finally {
+      setDeletingAccount(false);
+    }
+  };
 
   useEffect(() => {
     if (user) {
@@ -401,6 +448,149 @@ export default function ProfilePage() {
           </button>
         </div>
       </form>
+
+      {/* Blocked Users */}
+      <section className="card p-6 space-y-3">
+        <h2 className="flex items-center gap-2 text-base font-bold text-ink dark:text-white">
+          <ShieldOff className="h-4 w-4 text-slate-500" aria-hidden="true" />
+          Blocked Users ({blockedUsers.length})
+        </h2>
+        {blockedUsers.length === 0 ? (
+          <p className="text-xs text-slate-500">
+            You haven&rsquo;t blocked anyone. You can block abusive users when reporting a comment, prayer request, or group message.
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {blockedUsers.map((bu) => (
+              <div
+                key={bu.id}
+                className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm dark:border-darkborder"
+              >
+                <span className="font-semibold text-ink dark:text-white">@{bu.username}</span>
+                <button
+                  type="button"
+                  onClick={() => handleUnblock(bu.id, bu.username)}
+                  className="btn-secondary py-1.5 text-xs"
+                >
+                  Unblock
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Legal Links */}
+      <section className="card flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-sm font-bold text-ink dark:text-white">Legal &amp; Privacy</h2>
+          <p className="text-xs text-slate-500">Read our data handling practices and community guidelines.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/privacy" className="btn-secondary py-1.5 text-xs">
+            <ShieldCheck className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+            Privacy Policy
+          </Link>
+          <Link to="/terms" className="btn-secondary py-1.5 text-xs">
+            <FileText className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+            Terms of Service
+          </Link>
+        </div>
+      </section>
+
+      {/* Danger Zone — Delete Account (Apple 5.1.1(v) & Google Play Data Deletion) */}
+      <section className="card border border-rose-200 bg-rose-50/40 p-6 space-y-3 dark:border-rose-900/60 dark:bg-rose-950/20">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="flex items-center gap-2 text-base font-bold text-rose-700 dark:text-rose-300">
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              Danger Zone — Delete Account
+            </h2>
+            <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+              Permanently delete your account, profile, sermon notes, bookmarks, comments, and devotional history. This action cannot be undone.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setDeletePassword('');
+              setDeleteConfirmation('');
+              setDeleteModalOpen(true);
+            }}
+            className="shrink-0 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-rose-700"
+          >
+            Delete My Account
+          </button>
+        </div>
+      </section>
+
+      <Modal
+        isOpen={deleteModalOpen}
+        onClose={() => setDeleteModalOpen(false)}
+        title="Permanently Delete Account"
+      >
+        <form onSubmit={handleDeleteAccount} className="space-y-4">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            This permanently deletes <strong>@{user?.username}</strong> along with your profile, notes, bookmarks, comments, prayer requests, and reading history.
+          </p>
+
+          {user?.has_password !== false && user?.auth_provider !== 'google' && (
+            <div>
+              <label htmlFor="delete-acct-password" className="mb-1 block text-xs font-bold">
+                Current Password
+              </label>
+              <input
+                id="delete-acct-password"
+                type="password"
+                required
+                autoComplete="current-password"
+                value={deletePassword}
+                onChange={(e) => setDeletePassword(e.target.value)}
+                placeholder="Enter your current password"
+                className="input"
+              />
+            </div>
+          )}
+
+          {user?.auth_provider === 'google' && (
+            <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+              Your account uses Google Sign-In, so no password is required.
+            </p>
+          )}
+
+          <div>
+            <label htmlFor="delete-acct-confirm" className="mb-1 block text-xs font-bold">
+              Type <span className="font-mono text-rose-600">DELETE</span> to confirm
+            </label>
+            <input
+              id="delete-acct-confirm"
+              type="text"
+              required
+              value={deleteConfirmation}
+              onChange={(e) => setDeleteConfirmation(e.target.value)}
+              placeholder="DELETE"
+              className="input font-mono"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setDeleteModalOpen(false)}
+              className="btn-secondary"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={deletingAccount || deleteConfirmation.trim() !== 'DELETE'}
+              className="rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-rose-700 disabled:opacity-50"
+            >
+              {deletingAccount ? 'Deleting...' : 'Delete Permanently'}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

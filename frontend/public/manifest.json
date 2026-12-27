@@ -1,24 +1,33 @@
 {
+  "id": "/",
   "name": "RohiApp — Daily Church Devotional",
   "short_name": "RohiApp",
   "description": "Modern daily church devotional, prayer community, and worship app.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#F7FAF7",
   "theme_color": "#009833",
   "orientation": "portrait-primary",
+  "categories": ["lifestyle", "books", "education"],
   "icons": [
     {
-      "src": "/rohi-logo.png",
+      "src": "/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/rohi-logo.png",
+      "src": "/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

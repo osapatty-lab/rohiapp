@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { HeartHandshake, Send } from 'lucide-react';
+import { HeartHandshake, Send, Flag } from 'lucide-react';
 import api from '../../services/api';
 import { addToast } from '../../store/slices/uiSlice';
+import ReportModal from '../community/ReportModal';
 
 export default function PrayerRequests({ devotionId }) {
   const dispatch = useDispatch();
@@ -11,6 +12,7 @@ export default function PrayerRequests({ devotionId }) {
   const [content, setContent] = useState('');
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [reportTarget, setReportTarget] = useState(null);
 
   useEffect(() => {
     if (!devotionId) return;
@@ -68,6 +70,8 @@ export default function PrayerRequests({ devotionId }) {
 
       <form onSubmit={handleSubmit} className="mb-5 space-y-3">
         <textarea
+          id="prayer-request-content"
+          name="prayerContent"
           rows={2}
           value={content}
           onChange={(e) => setContent(e.target.value)}
@@ -76,8 +80,10 @@ export default function PrayerRequests({ devotionId }) {
           aria-label="Prayer request text"
         />
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
+          <label htmlFor="prayer-anonymous" className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
             <input
+              id="prayer-anonymous"
+              name="isAnonymous"
               type="checkbox"
               checked={isAnonymous}
               onChange={(e) => setIsAnonymous(e.target.checked)}
@@ -105,18 +111,47 @@ export default function PrayerRequests({ devotionId }) {
                 <p className="text-xs font-semibold text-primary">{p.author_name}</p>
                 <p className="mt-1 text-sm text-ink dark:text-slate-200">{p.content}</p>
               </div>
-              <button
-                type="button"
-                onClick={() => handlePray(p.id)}
-                className="btn-secondary shrink-0 py-1.5 text-xs"
-              >
-                <HeartHandshake className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-                Prayed ({p.pray_count})
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handlePray(p.id)}
+                  className="btn-secondary shrink-0 py-1.5 text-xs"
+                >
+                  <HeartHandshake className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                  Prayed ({p.pray_count})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!user) {
+                      dispatch(addToast({ type: 'info', message: 'Sign in to report content.' }));
+                      return;
+                    }
+                    setReportTarget(p);
+                  }}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-500"
+                  aria-label="Report prayer request"
+                  title="Report prayer request"
+                >
+                  <Flag className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
             </div>
           ))
         )}
       </div>
+
+      <ReportModal
+        isOpen={Boolean(reportTarget)}
+        onClose={() => setReportTarget(null)}
+        targetType="prayer_request"
+        targetId={reportTarget?.id}
+        targetUserId={reportTarget?.author_user_id}
+        targetUsername={reportTarget?.is_anonymous ? '' : reportTarget?.author_name}
+        onBlocked={(blockedId) =>
+          setPrayers((prev) => prev.filter((p) => Number(p.author_user_id) !== Number(blockedId)))
+        }
+      />
     </section>
   );
 }

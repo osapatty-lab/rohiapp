@@ -119,12 +119,6 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <div className="my-5 flex items-center gap-3 text-xs text-slate-400">
-          <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
-          <span>or continue with verified Google</span>
-          <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
-        </div>
-
         <GoogleSignInButton mode="signin" onSuccess={() => navigate(destination, { replace: true })} />
 
         <p className="mt-6 text-center text-xs text-slate-500">
@@ -132,6 +126,12 @@ export default function LoginPage() {
           <Link to="/register" className="font-bold text-primary hover:underline">
             Create an account
           </Link>
+        </p>
+
+        <p className="mt-4 text-center text-[11px] text-slate-400">
+          <Link to="/privacy" className="hover:text-primary hover:underline">Privacy Policy</Link>
+          {' '}&bull;{' '}
+          <Link to="/terms" className="hover:text-primary hover:underline">Terms of Service</Link>
         </p>
       </div>
     </div>

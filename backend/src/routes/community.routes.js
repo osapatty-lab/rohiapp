@@ -17,17 +17,21 @@ router.get('/feed', optionalAuth, async (req, res, next) => {
   try {
     const devotionId = req.query.devotionId ? Number(req.query.devotionId) : null;
     const params = [];
-    let where = '';
+    let userReactionSql = `NULL AS user_reaction`;
+    const conditions = [];
     if (devotionId) {
       params.push(devotionId);
-      where = 'WHERE c.devotion_id = $1';
+      conditions.push(`c.devotion_id = $${params.length}`);
     }
-
-    let userReactionSql = `NULL AS user_reaction`;
     if (req.user) {
       params.push(Number(req.user.id));
-      userReactionSql = `(SELECT cr.reaction_type FROM comment_reactions cr WHERE cr.comment_id = c.id AND cr.user_id = $${params.length}) AS user_reaction`;
+      const uidIdx = params.length;
+      userReactionSql = `(SELECT cr.reaction_type FROM comment_reactions cr WHERE cr.comment_id = c.id AND cr.user_id = $${uidIdx}) AS user_reaction`;
+      conditions.push(
+        `NOT EXISTS (SELECT 1 FROM user_blocks ub WHERE ub.blocker_id = $${uidIdx} AND ub.blocked_user_id = c.user_id)`
+      );
     }
+    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
 
     const { rows } = await query(
       `SELECT c.id, c.devotion_id, c.user_id, c.parent_id, c.content, c.tagged_usernames,
@@ -252,9 +256,13 @@ router.get('/groups/:id/messages', authenticate, async (req, res, next) => {
        FROM group_messages m
        JOIN users u ON u.id = m.user_id
        WHERE m.group_id = $1
+         AND NOT EXISTS (
+           SELECT 1 FROM user_blocks ub
+           WHERE ub.blocker_id = $2 AND ub.blocked_user_id = m.user_id
+         )
        ORDER BY m.created_at ASC
        LIMIT 100`,
-      [req.params.id]
+      [req.params.id, req.user.id]
     );
     return res.json({ messages: rows });
   } catch (err) {

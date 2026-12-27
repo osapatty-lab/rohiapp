@@ -313,7 +313,7 @@ ON CONFLICT DO NOTHING;
 -- Seed Achievement Badges
 INSERT INTO user_badges (user_id, badge_key, badge_name, badge_description)
 VALUES
-  ((SELECT id FROM users WHERE email = 'maya@faithflow.app'), 'first_devotion', 'First Step', 'Completed your first daily devotion on FaithFlow.'),
+  ((SELECT id FROM users WHERE email = 'maya@faithflow.app'), 'first_devotion', 'First Step', 'Completed your first daily devotion on RohiApp.'),
   ((SELECT id FROM users WHERE email = 'admin@faithflow.app'), 'streak_7', '7-Day Rhythm', 'Completed devotions for 7 consecutive days.')
 ON CONFLICT DO NOTHING;
 

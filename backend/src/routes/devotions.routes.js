@@ -220,15 +220,22 @@ router.post('/prayers/:prayerId/pray', authenticate, async (req, res, next) => {
 // GET /api/devotions/:id/prayers
 router.get('/:id/prayers', optionalAuth, async (req, res, next) => {
   try {
+    const params = [req.params.id];
+    let blockSql = '';
+    if (req.user) {
+      params.push(Number(req.user.id));
+      blockSql = `AND NOT EXISTS (SELECT 1 FROM user_blocks ub WHERE ub.blocker_id = $2 AND ub.blocked_user_id = pr.user_id)`;
+    }
     const { rows } = await query(
       `SELECT pr.id, pr.devotion_id, pr.content, pr.is_anonymous, pr.pray_count, pr.created_at,
               CASE WHEN pr.is_anonymous THEN 'Anonymous' ELSE u.username END AS author_name,
-              CASE WHEN pr.is_anonymous THEN NULL ELSE u.profile_picture END AS author_avatar
+              CASE WHEN pr.is_anonymous THEN NULL ELSE u.profile_picture END AS author_avatar,
+              CASE WHEN pr.is_anonymous THEN NULL ELSE pr.user_id END AS author_user_id
        FROM prayer_requests pr
        JOIN users u ON u.id = pr.user_id
-       WHERE pr.devotion_id = $1
+       WHERE pr.devotion_id = $1 ${blockSql}
        ORDER BY pr.created_at DESC`,
-      [req.params.id]
+      params
     );
     return res.json({ prayers: rows });
   } catch (err) {

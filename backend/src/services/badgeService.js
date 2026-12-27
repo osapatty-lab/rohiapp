@@ -3,7 +3,7 @@ const { query } = require('../config/db');
 const BADGE_DEFS = {
   first_devotion: {
     name: 'First Step',
-    description: 'Completed your first daily devotion on FaithFlow.'
+    description: 'Completed your first daily devotion on RohiApp.'
   },
   streak_7: {
     name: '7-Day Rhythm',
@@ -19,7 +19,7 @@ const BADGE_DEFS = {
   },
   community_builder: {
     name: 'Community Builder',
-    description: 'Started or joined a FaithFlow prayer group.'
+    description: 'Started or joined a RohiApp prayer group.'
   }
 };
 

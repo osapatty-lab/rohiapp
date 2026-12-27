@@ -25,6 +25,7 @@ async function fetchUserById(userId) {
     return await query(
       `SELECT id, email, username, profile_picture, bio, is_verified, role,
               is_banned, ban_reason, last_login_at, two_factor_enabled,
+              auth_provider, (password_hash IS NOT NULL) AS has_password,
               privacy_settings, notification_preferences, preferences,
               current_streak, longest_streak, last_completed_date, created_at
        FROM users WHERE id = $1`,

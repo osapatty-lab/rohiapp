@@ -67,7 +67,7 @@ export default function WeatherWidget() {
     setLoading(true);
     try {
       const url = `https://api.open-meteo.com/v1/forecast?latitude=${target.lat}&longitude=${target.lon}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&daily=precipitation_probability_max&timezone=auto`;
-      const res = await fetch(url);
+      const res = await fetch(url, { signal: AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined });
       if (!res.ok) throw new Error('Weather unavailable');
       const data = await res.json();
       setWeather({
@@ -169,7 +169,7 @@ export default function WeatherWidget() {
                 {weather ? `${weather.temp}°C` : '--°C'}
               </span>
               <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                {weather ? meta.label : 'Checking weather...'}
+                {weather ? meta.label : loading ? 'Checking weather...' : 'Weather unavailable'}
               </span>
             </div>
             <button

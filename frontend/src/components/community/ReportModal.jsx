@@ -1,13 +1,28 @@
 import React, { useState } from 'react';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import Modal from '../common/Modal';
 import api from '../../services/api';
 import { addToast } from '../../store/slices/uiSlice';
 
-export default function ReportModal({ isOpen, onClose, targetType, targetId }) {
+export default function ReportModal({
+  isOpen,
+  onClose,
+  targetType,
+  targetId,
+  targetUserId = null,
+  targetUsername = '',
+  onBlocked = null
+}) {
   const dispatch = useDispatch();
+  const { user } = useSelector((state) => state.auth);
   const [reason, setReason] = useState('');
+  const [alsoBlock, setAlsoBlock] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  const canBlock =
+    Boolean(user) &&
+    Boolean(targetUserId) &&
+    Number(targetUserId) !== Number(user.id);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -19,8 +34,20 @@ export default function ReportModal({ isOpen, onClose, targetType, targetId }) {
         targetId,
         reason: reason.trim()
       });
-      dispatch(addToast({ type: 'success', message: 'Report submitted for moderation review.' }));
+      if (alsoBlock && canBlock) {
+        await api.post(`/users/block/${targetUserId}`);
+        dispatch(
+          addToast({
+            type: 'success',
+            message: `Report submitted and @${targetUsername || 'user'} has been blocked.`
+          })
+        );
+        if (onBlocked) onBlocked(targetUserId);
+      } else {
+        dispatch(addToast({ type: 'success', message: 'Report submitted for moderation review.' }));
+      }
       setReason('');
+      setAlsoBlock(false);
       onClose();
     } catch (err) {
       dispatch(addToast({ type: 'error', message: err.response?.data?.error || 'Could not submit report.' }));
@@ -43,12 +70,25 @@ export default function ReportModal({ isOpen, onClose, targetType, targetId }) {
           placeholder="Describe the issue..."
           className="input resize-none"
         />
+        {canBlock && (
+          <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 dark:border-darkborder dark:bg-slate-800/50 dark:text-slate-200">
+            <input
+              type="checkbox"
+              checked={alsoBlock}
+              onChange={(e) => setAlsoBlock(e.target.checked)}
+              className="mt-0.5 rounded border-slate-300 text-rose-600 focus:ring-rose-500"
+            />
+            <span>
+              Also block <strong>@{targetUsername || 'this user'}</strong> (hide all their posts from my feed)
+            </span>
+          </label>
+        )}
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="btn-secondary">
             Cancel
           </button>
           <button type="submit" disabled={loading || reason.trim().length < 4} className="btn-accent">
-            Submit Report
+            {alsoBlock && canBlock ? 'Report & Block' : 'Submit Report'}
           </button>
         </div>
       </form>
