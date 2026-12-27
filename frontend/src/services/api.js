@@ -3,7 +3,10 @@ import axios from 'axios';
 const DEFAULT_PROD_API_ORIGIN = 'https://rohiapp-api.onrender.com';
 
 export function getApiOrigin() {
-  const configured = String(process.env.API_BASE_URL || '').trim().replace(/\/$/, '');
+  const configured = String(process.env.API_BASE_URL || '')
+    .trim()
+    .replace(/\/+$/, '')
+    .replace(/\/api$/i, '');
   if (configured) return configured;
 
   if (typeof window !== 'undefined') {
