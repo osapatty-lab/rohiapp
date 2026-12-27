@@ -35,11 +35,16 @@ function loadGoogleScript() {
 export default function GoogleSignInButton({ mode = 'signin', onSuccess }) {
   const dispatch = useDispatch();
   const btnRef = useRef(null);
+  const onSuccessRef = useRef(onSuccess);
   const [clientId, setClientId] = useState(
     () => (process.env.GOOGLE_CLIENT_ID || '').trim()
   );
   const [loadingConfig, setLoadingConfig] = useState(!clientId);
   const [gsiReady, setGsiReady] = useState(false);
+
+  useEffect(() => {
+    onSuccessRef.current = onSuccess;
+  }, [onSuccess]);
 
   useEffect(() => {
     if (clientId) return;
@@ -50,9 +55,9 @@ export default function GoogleSignInButton({ mode = 'signin', onSuccess }) {
         if (!active) return;
         const id = String(res.data?.googleClientId || '').trim();
         setClientId(id);
+        setLoadingConfig(false);
       })
-      .catch(() => {})
-      .finally(() => {
+      .catch(() => {
         if (active) setLoadingConfig(false);
       });
     return () => {
@@ -61,7 +66,7 @@ export default function GoogleSignInButton({ mode = 'signin', onSuccess }) {
   }, [clientId]);
 
   useEffect(() => {
-    if (!clientId || !btnRef.current) return;
+    if (loadingConfig || !clientId || !btnRef.current) return;
     let active = true;
     loadGoogleScript()
       .then(() => {
@@ -82,7 +87,7 @@ export default function GoogleSignInButton({ mode = 'signin', onSuccess }) {
                     : `Signed in with Google as @${res.payload.user.username}!`
                 })
               );
-              if (onSuccess) onSuccess(res.payload);
+              if (onSuccessRef.current) onSuccessRef.current(res.payload);
             } else {
               dispatch(
                 addToast({
@@ -111,7 +116,7 @@ export default function GoogleSignInButton({ mode = 'signin', onSuccess }) {
     return () => {
       active = false;
     };
-  }, [clientId, dispatch, mode, onSuccess]);
+  }, [loadingConfig, clientId, dispatch, mode]);
 
   // When Google OAuth is not configured, hide cleanly (Apple Guideline 2.1 — no placeholder/admin notices).
   if (loadingConfig || !clientId) {
